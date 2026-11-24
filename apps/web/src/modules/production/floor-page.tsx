@@ -14,6 +14,7 @@ import { formatDate } from '../orders/format'
 import { JobImages } from './job-images'
 import { JobModal } from './job-page'
 import { StepNote } from './step-note'
+import { ScanBanner } from './scan-banner'
 import { useMembers } from '../settings/api'
 import {
   formatMinutes,
@@ -78,10 +79,23 @@ export function FloorPage({ focusStepId }: { focusStepId?: string }) {
   const [viewing, setViewing] = useState<BoardStep | null>(null)
   const [jobOpen, setJobOpen] = useState<BoardStep | null>(null)
 
+  const [scanOpen, setScanOpen] = useState(true)
+  useEffect(() => setScanOpen(true), [focusStepId])
+
   // A scanned job ticket opens the machine of that step.
   useEffect(() => {
     if (focus) setMachine(focus.machine_id ?? MANUAL)
   }, [focus])
+
+  // …then brings the scanned card into view once (the queue can be long on a phone).
+  const [scrolledTo, setScrolledTo] = useState<string | null>(null)
+  useEffect(() => {
+    if (!focus || scrolledTo === focus.id || machine !== (focus.machine_id ?? MANUAL)) return
+    const el = document.getElementById(`step-${focus.id}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setScrolledTo(focus.id)
+  }, [focus, machine, scrolledTo])
 
   useEffect(() => {
     try {
@@ -107,6 +121,8 @@ export function FloorPage({ focusStepId }: { focusStepId?: string }) {
   const current = mine.find((s) => s.status === 'in_progress') ?? mine.find((s) => s.status === 'paused')
   const queue = mine.filter((s) => s !== current)
   const down = machine && machine !== MANUAL ? downtimes.data?.find((d) => d.machine_id === machine) : undefined
+  // Busy / down only describe the scanned step when the screen shows that step's machine.
+  const scanOnMachine = !!focus && machine === (focus.machine_id ?? MANUAL)
 
   const onError = (e: unknown) => toast({ tone: 'error', message: errorMessage(e) })
   // A tap anywhere on a card opens its spec, except on the card's own buttons and links.
@@ -125,6 +141,17 @@ export function FloorPage({ focusStepId }: { focusStepId?: string }) {
         <h1 className="text-2xl font-semibold">{t('floor.title')}</h1>
         <p className="text-muted">{t('floor.subtitle')}</p>
       </header>
+
+      {focusStepId && scanOpen && (
+        <ScanBanner
+          stepId={focusStepId}
+          busyStepId={scanOnMachine ? current?.id : null}
+          down={scanOnMachine && !!down}
+          processName={processName}
+          machineName={machineName}
+          onDismiss={() => setScanOpen(false)}
+        />
+      )}
 
       <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={t('floor.pickMachine')}>
         {[...activeMachines.map((m) => ({ id: m.id, name: m.name })), { id: MANUAL, name: t('floor.noMachine') }].map((m) => {
@@ -170,7 +197,7 @@ export function FloorPage({ focusStepId }: { focusStepId?: string }) {
           )}
 
           {current && (
-            <section onClick={openSpec(current)} className={cn('cursor-pointer rounded-2xl border-2 p-4', current.status === 'in_progress' ? 'border-status-progress bg-status-progress/5' : 'border-status-paused bg-status-paused/5')}>
+            <section id={`step-${current.id}`} onClick={openSpec(current)} className={cn('cursor-pointer rounded-2xl border-2 p-4', current.status === 'in_progress' ? 'border-status-progress bg-status-progress/5' : 'border-status-paused bg-status-paused/5')}>
               <p className={cn('mb-2 text-sm font-semibold uppercase tracking-wide', current.status === 'in_progress' ? 'text-status-progress' : 'text-status-paused')}>
                 {current.status === 'in_progress' ? t('floor.running') : t('floor.paused')}
               </p>
@@ -212,7 +239,7 @@ export function FloorPage({ focusStepId }: { focusStepId?: string }) {
                 {queue.map((s) => {
                   const blocked = s.status === 'pending' || !!current || !!down
                   return (
-                    <li key={s.id} onClick={openSpec(s)} className={cn('cursor-pointer rounded-2xl border bg-surface p-4', s.id === focusStepId ? 'border-brand ring-2 ring-brand/40' : 'border-border')}>
+                    <li key={s.id} id={`step-${s.id}`} onClick={openSpec(s)} className={cn('cursor-pointer rounded-2xl border bg-surface p-4', s.id === focusStepId ? 'border-brand ring-2 ring-brand/40' : 'border-border')}>
                       <StepSummary step={s} processName={processName.get(s.process_id)} onSpec={() => setViewing(s)} onOpenJob={() => setJobOpen(s)} />
                       {canAct && (
                         <Button size="lg" className="mt-3 h-14 w-full text-lg" disabled={blocked} loading={start.isPending && start.variables?.p_step === s.id}

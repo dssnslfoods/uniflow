@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { appLocale } from '@/shared/locale'
 import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
-import { AlertTriangle, ArrowLeft, Printer, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Info, Printer, RotateCcw } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
@@ -271,6 +271,7 @@ export function JobTicketPage({ jobId }: { jobId: string }) {
         <Link to="/jobs/$jobId" params={{ jobId }} className="text-sm text-muted hover:underline">← {job.job_no}</Link>
         <Button onClick={() => window.print()}><Printer className="size-4" aria-hidden />{t('job.ticket')}</Button>
       </div>
+      <TicketHelp />
       <header className="flex items-start justify-between border-b-2 border-black pb-3">
         <div>
           <p className="text-xs uppercase tracking-wide">{t('job.ticketTitle')}</p>
@@ -286,7 +287,7 @@ export function JobTicketPage({ jobId }: { jobId: string }) {
       <ol className="mt-4 grid grid-cols-2 gap-3">
         {job.steps.map((s) => (
           <li key={s.id} className="flex break-inside-avoid gap-3 rounded border border-black p-3">
-            <QRCodeSVG value={`${window.location.origin}/floor/step/${s.id}`} size={88} level="M" />
+            <QRCodeSVG value={`${window.location.origin}/floor/step/${s.id}`} size={88} level="M" title={t('job.scanTooltip')} />
             <div className="min-w-0 text-sm">
               <p className="text-xs">{t('board.stage', { n: s.seq })}</p>
               <p className="text-base font-bold">{processName.get(s.process_id)}</p>
@@ -297,7 +298,35 @@ export function JobTicketPage({ jobId }: { jobId: string }) {
           </li>
         ))}
       </ol>
+      <p className="mt-4 border-t border-black pt-2 text-xs">{t('job.ticketPrintHow')}</p>
     </div>
+  )
+}
+
+// Screen-only guide above the ticket: what the QR codes are for and how the floor uses them.
+function TicketHelp() {
+  const { t } = useTranslation()
+  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  return (
+    <section className="mb-4 rounded-lg bg-brand/10 p-4 text-sm print:hidden">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <Info className="size-4 text-brand" aria-hidden />
+        {t('job.ticketHelpTitle')}
+      </h2>
+      <p className="mt-1">{t('job.ticketHelpIntro')}</p>
+      <ol className="mt-2 list-decimal space-y-0.5 pl-5">
+        <li>{t('job.ticketHelp1')}</li>
+        <li>{t('job.ticketHelp2')}</li>
+        <li>{t('job.ticketHelp3')}</li>
+      </ol>
+      {isLocal && (
+        <p className="mt-2 flex items-start gap-1.5 text-status-paused">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t('job.ticketHelpLocal')}
+        </p>
+      )}
+      <a href="/manual#floor" className="mt-2 inline-block font-medium text-brand hover:underline">{t('job.ticketHelpLink')} →</a>
+    </section>
   )
 }
 
