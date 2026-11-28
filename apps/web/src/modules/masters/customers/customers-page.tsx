@@ -12,7 +12,6 @@ import { useToast } from '@/shared/ui/toast'
 import { defaultAddress, useCustomers, type Customer, type CustomerInput } from './api'
 
 const blank: CustomerInput = {
-  code: '',
   name: '',
   tax_id: null,
   credit_term_days: 30,
@@ -170,13 +169,17 @@ function CustomerForm({ initial, title, saving, error, onClose, onSave }: FormPr
   const [form, setForm] = useState(initial)
   const [contact, setContact] = useState(initial.contacts[0] ?? {})
   const [address, setAddress] = useState(defaultAddress(initial))
+  const isNew = !initial.id
   const set = <K extends keyof CustomerInput>(k: K, v: CustomerInput[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   function submit(e: FormEvent) {
     e.preventDefault()
     const hasContact = contact.name || contact.phone || contact.email
+    // New customers get their code from the database; only an existing one sends it.
+    const { code, ...rest } = form
     onSave({
-      ...form,
+      ...rest,
+      ...(isNew ? {} : { code: (code ?? '').trim() }),
       tax_id: form.tax_id || null,
       note: form.note || null,
       contacts: hasContact ? [contact, ...initial.contacts.slice(1)] : initial.contacts.slice(1),
@@ -200,13 +203,19 @@ function CustomerForm({ initial, title, saving, error, onClose, onSave }: FormPr
     >
       <form id="customer-form" onSubmit={submit} className="grid grid-cols-2 gap-4">
         <Field label={t('customers.code')}>
-          {(id) => <Input id={id} value={form.code} onChange={(e) => set('code', e.target.value)} required autoFocus />}
+          {(id) =>
+            isNew ? (
+              <Input id={id} value={t('customers.codeAuto')} readOnly tabIndex={-1} className="bg-surface-2 text-muted" />
+            ) : (
+              <Input id={id} value={form.code ?? ''} onChange={(e) => set('code', e.target.value)} required pattern=".*\S.*" />
+            )
+          }
         </Field>
         <Field label={t('customers.creditTerm')}>
           {(id) => <Input id={id} type="number" min={0} step={1} className="tabular" value={form.credit_term_days} onChange={(e) => set('credit_term_days', Number(e.target.value || 0))} />}
         </Field>
         <Field label={t('customers.name')} className="col-span-2">
-          {(id) => <Input id={id} value={form.name} onChange={(e) => set('name', e.target.value)} required />}
+          {(id) => <Input id={id} value={form.name} onChange={(e) => set('name', e.target.value)} required autoFocus />}
         </Field>
         <Field label={t('customers.taxId')} className="col-span-2">
           {(id) => <Input id={id} inputMode="numeric" value={form.tax_id ?? ''} onChange={(e) => set('tax_id', e.target.value)} />}

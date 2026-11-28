@@ -14,7 +14,8 @@ export type Customer = {
   note: string | null
 }
 
-export type CustomerInput = Omit<Customer, 'id'> & { id?: string }
+// code is assigned by the database on insert (next C-number), so a new customer has none yet.
+export type CustomerInput = Omit<Customer, 'id' | 'code'> & { id?: string; code?: string | null }
 
 export const useCustomers = () =>
   useList<Customer>('customers', 'id, code, name, tax_id, credit_term_days, contacts, addresses, note', { order: ['name'] })

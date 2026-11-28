@@ -431,7 +431,7 @@ export const contentEn: ManualText = {
       {
         steps: [
           'Go to [[nav.customers]] and press [[customers.add]].',
-          'Enter code, name, [[customers.taxId]], [[customers.creditTerm]], contact and [[customers.address]], then save.',
+          'Enter name, [[customers.taxId]], [[customers.creditTerm]], contact and [[customers.address]], then save. The customer code is generated automatically (you can change it later).',
         ],
       },
       { tip: 'The delivery address is copied into a new PO automatically, and can be changed on that PO alone.' },

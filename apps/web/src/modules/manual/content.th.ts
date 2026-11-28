@@ -431,7 +431,7 @@ export const contentTh: ManualText = {
       {
         steps: [
           'ไปที่ [[nav.customers]] กด [[customers.add]]',
-          'ใส่รหัส ชื่อ [[customers.taxId]] [[customers.creditTerm]] ผู้ติดต่อ และ [[customers.address]] แล้วบันทึก',
+          'ใส่ชื่อ [[customers.taxId]] [[customers.creditTerm]] ผู้ติดต่อ และ [[customers.address]] แล้วบันทึก ระบบสร้างรหัสลูกค้าให้อัตโนมัติ (แก้ได้ภายหลัง)',
         ],
       },
       { tip: 'ที่อยู่จัดส่งจะถูกดึงไปใส่ใน PO อัตโนมัติ แก้ที่ PO เฉพาะใบได้' },
