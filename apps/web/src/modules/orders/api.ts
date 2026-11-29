@@ -82,7 +82,7 @@ export function useOrder(id: string | null) {
       const { data, error } = await db()
         .from('sales_orders')
         .select(
-          'id, doc_no, status, customer_id, customer_po_no, po_date, due_date, delivery_info, note, po_file_path, po_file_name, confirmed_at, ' +
+          'id, doc_no, status, customer_id, customer_po_no, po_date, due_date, delivery_info, note, confirmed_at, ' +
             'items:sales_order_items(id, line_no, description, spec, qty, uom, due_date, note)',
         )
         .eq('id', id!)
@@ -91,9 +91,13 @@ export function useOrder(id: string | null) {
       if (error) throw error
       const { data: prices, error: priceError } = await db().from('sales_order_item_prices_v').select('id, unit_price').eq('sales_order_id', id!)
       if (priceError) throw priceError
+      // Like prices, the PO file is not for Staff (D-25): the view returns no row for them.
+      const { data: poFile, error: fileError } = await db().from('sales_order_files_v').select('po_file_path, po_file_name').eq('id', id!).maybeSingle()
+      if (fileError) throw fileError
       const priceOf = new Map((prices as Pick<ItemPrice, 'id' | 'unit_price'>[]).map((p) => [p.id, p.unit_price]))
-      const order = data as unknown as Order
-      return { ...order, items: order.items.map((i) => ({ ...i, unit_price: priceOf.get(i.id!) ?? 0 })) }
+      const order = data as unknown as Omit<Order, 'po_file_path' | 'po_file_name'>
+      const { po_file_path = null, po_file_name = null } = (poFile ?? {}) as Partial<Pick<Order, 'po_file_path' | 'po_file_name'>>
+      return { ...order, po_file_path, po_file_name, items: order.items.map((i) => ({ ...i, unit_price: priceOf.get(i.id!) ?? 0 })) }
     },
   })
 }

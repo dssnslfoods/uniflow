@@ -149,9 +149,9 @@ select is((select count(*)::int from app.sales_order_comments where sales_order_
 select tests.login(tests.user('sup2@m.test'));
 update app.sales_orders set po_file_path = (select tenant_m from t_ctx) || '/' || id || '/a1b2.pdf', po_file_name = 'ใบสั่งซื้อ ลูกค้า.pdf'
 where id = (select d from t_o);
-select is((select po_file_name from app.sales_orders where id = (select d from t_o)), 'ใบสั่งซื้อ ลูกค้า.pdf', 'a draft stores the original file name');
+select is((select po_file_name from app.sales_order_files_v where id = (select d from t_o)), 'ใบสั่งซื้อ ลูกค้า.pdf', 'a draft stores the original file name');
 update app.sales_orders set po_file_path = null, po_file_name = null where id = (select d from t_o);
-select is((select coalesce(po_file_path, '') || coalesce(po_file_name, '') from app.sales_orders where id = (select d from t_o)), '', 'a draft drops its saved file');
+select is((select coalesce(po_file_path, '') || coalesce(po_file_name, '') from app.sales_order_files_v where id = (select d from t_o)), '', 'a draft drops its saved file');
 select throws_ok($$ update app.sales_orders set po_file_name = 'x.pdf' where id = (select c from t_o) $$, 'P0001', 'order.not_draft', 'a confirmed order keeps its file name');
 select throws_ok($$ update app.sales_orders set po_file_path = null, po_file_name = null where id = (select c from t_o) $$, 'P0001', 'order.not_draft', 'a confirmed order keeps its file');
 
