@@ -131,7 +131,7 @@ select ok(not has_function_privilege('anon', 'app.po_file_locked(text)', 'execut
 -- Admin and manager: as before ----------------------------------------------
 select tests.login(tests.user('mgr@l.test'));
 select is(tests.try_delete(tests.path('C', 'po.pdf')), 1, 'a manager still deletes a confirmed order''s file');
-select lives_ok($$ insert into storage.objects (bucket_id, name) values ('po-files', tests.path('C', 'po.pdf')) $$, 'and uploads one');
+select lives_ok($$ insert into storage.objects (bucket_id, name, owner_id) values ('po-files', tests.path('C', 'po.pdf'), auth.uid()::text) $$, 'and uploads one');
 reset role;
 select tests.login(tests.user('supmgr@l.test'));
 select is(tests.try_delete(tests.path('C', 'po.pdf')), 1, 'a supervisor who is also a manager counts as a manager');
