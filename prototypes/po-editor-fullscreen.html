@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — PO editor เต็มจอ (ไม่ใช่โค้ด production)</title>
+<style>
+/* Tokens copied from apps/web/src/index.css */
+:root{--bg:#f7f7f8;--surface:#fff;--surface-2:#f1f2f4;--border:#e4e5e9;--fg:#17181c;--muted:#6b6f7a;--brand:#4f46e5;--brand-fg:#fff;--paused:#d97706;--risk:#dc2626;--r:12px;--vw:clamp(360px,40vw,640px)}
+[data-theme=dark]{--bg:#0f1013;--surface:#17191e;--surface-2:#1f2228;--border:#2a2d35;--fg:#ececf1;--muted:#9a9fab;--brand:#818cf8;--brand-fg:#0f1013;--paused:#fbbf24;--risk:#f87171;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+.tab{font-variant-numeric:tabular-nums}.muted{color:var(--muted)}
+.shell{display:flex;min-height:100vh}
+.side{width:240px;flex-shrink:0;border-right:1px solid var(--border);background:var(--surface);padding:12px}
+main{flex:1;min-width:0;padding:24px 32px;transition:margin-right .18s}
+body.viewer main{margin-right:calc(var(--vw) - 32px)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+h1{font-size:20px;margin:0;font-weight:600}h2{font-size:15px;margin:0;font-weight:600}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted)}
+.btn{height:36px;padding:0 16px;border-radius:8px;border:1px solid transparent;font:inherit;font-weight:500;cursor:pointer;background:var(--brand);color:var(--brand-fg)}
+.btn.sec{background:var(--surface);color:var(--fg);border-color:var(--border)}.btn.ghost{background:none;color:var(--fg)}
+.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.ib{width:32px;height:32px;border:0;background:none;color:var(--muted);border-radius:6px;cursor:pointer;font-size:15px}.ib:hover{background:var(--surface-2);color:var(--fg)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:16px;container-type:inline-size}
+.ch{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-bottom:1px solid var(--border)}
+.pad{padding:20px}
+label.l{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+input,select,textarea{width:100%;height:36px;border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:8px;padding:0 12px;font:inherit}
+textarea{height:auto;padding:8px 12px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 35%,transparent)}
+.hgrid{display:grid;gap:16px;grid-template-columns:1fr;align-items:start}
+.hgrid .dates{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@container (min-width:480px){.hgrid{grid-template-columns:1fr 1fr}.f-cust,.f-addr,.f-note,.hgrid .dates{grid-column:span 2}}
+@container (min-width:720px){.hgrid{grid-template-columns:repeat(4,1fr)}.hgrid .dates{display:contents}.f-cust,.f-addr{grid-column:span 2}.f-note{grid-column:span 4}}
+/* PO file field */
+.chip{display:flex;align-items:center;gap:8px;height:36px;padding:0 4px 0 6px;border-radius:8px;background:var(--surface-2);cursor:pointer;border:1px solid transparent}
+.chip[aria-expanded=true]{border-color:var(--brand)}
+.thumb{width:26px;height:26px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:700;background:color-mix(in srgb,var(--risk) 12%,transparent);color:var(--risk);flex-shrink:0}
+.fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.badge{font-size:11px;padding:1px 6px;border-radius:99px;color:var(--paused);background:color-mix(in srgb,var(--paused) 12%,transparent);white-space:nowrap}
+.empty-file{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1.5px dashed var(--border);border-radius:8px;color:var(--muted);cursor:pointer;width:100%;background:none;font:inherit}
+.empty-file:hover{border-color:var(--brand);color:var(--brand)}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+/* lines */
+.lt{display:none}.lc{display:block}
+@container (min-width:880px){.lt{display:block}.lc{display:none}}
+.r1,.r2,.th1,.th2{display:grid;gap:8px;grid-template-columns:32px minmax(240px,1fr) 96px 72px 112px 148px 120px 36px;align-items:center;padding:0 20px}
+.th1,.th2{font-size:12px;color:var(--muted)}.th1{padding-top:10px}.th2{padding-bottom:8px;border-bottom:1px solid var(--border)}
+.r2 .spec,.th2 .spec{grid-column:2/7;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.line{padding:10px 0;border-top:1px solid var(--border)}.line:first-child{border-top:0}
+.line .r2{margin-top:6px}
+.lt input{height:32px}.r2 input{font-size:13px}.num{text-align:right}
+.lc .line{padding:16px 20px}.lc .g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.mini{font-size:11px;color:var(--muted)}
+.foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+/* comments */
+.cm{display:flex;gap:10px;padding:12px 0}.av{width:28px;height:28px;border-radius:50%;background:var(--surface-2);color:var(--muted);display:grid;place-items:center;font-size:12px;flex-shrink:0}
+.cm p{margin:2px 0 0;max-width:72ch;white-space:pre-line}
+.post{border:1px solid var(--border);border-radius:8px;margin-top:8px}.post textarea{border:0;min-height:72px}.post div{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 8px}
+.note-box{display:flex;gap:8px;align-items:center;padding:14px;border-radius:8px;background:var(--surface-2);color:var(--muted)}
+.sticky{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 4px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(6px)}
+.sticky .sum{margin-right:auto}
+/* viewer */
+.viewer{position:fixed;top:0;right:0;height:100vh;width:var(--vw);background:var(--surface);border-left:1px solid var(--border);box-shadow:-8px 0 24px rgb(0 0 0/.12);display:none;flex-direction:column;z-index:30}
+body.viewer .viewer{display:flex}
+.vh{display:flex;align-items:center;gap:4px;padding:10px 8px 10px 16px;border-bottom:1px solid var(--border)}
+.vh .fname{font-weight:600;font-size:14px}
+.vb{flex:1;background:var(--surface-2);padding:16px;overflow:auto}
+.paper{background:#fff;color:#222;max-width:520px;margin:auto;aspect-ratio:1/1.414;padding:28px;font-size:11px;box-shadow:0 1px 4px rgb(0 0 0/.15)}
+.handle{position:absolute;left:-3px;top:0;width:6px;height:100%;cursor:col-resize}.handle:hover,.handle:focus{background:var(--brand);outline:none}
+.drop{display:none;position:fixed;inset:0;border:2px dashed var(--brand);background:color-mix(in srgb,var(--brand) 6%,transparent);z-index:20;place-items:center;font-size:16px;color:var(--brand);font-weight:600;pointer-events:none}
+body.dragging .drop{display:grid}
+.ctrl{position:fixed;left:8px;bottom:8px;z-index:60;display:flex;gap:4px;flex-wrap:wrap;font-size:12px}
+.ctrl button{font:inherit;font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer}
+.expand{display:none}
+@media (max-width:1023px){
+  .side{display:none}main{padding:20px 16px 0}
+  body.viewer main{margin-right:0;padding-bottom:55vh}
+  .viewer{top:auto;bottom:0;width:100%;height:55vh;border-left:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0}
+  body.full .viewer{height:100vh;border-radius:0}
+  .handle{display:none}.expand{display:inline-block}
+  body.viewer .sticky{bottom:55vh}
+  .btn,input,select{height:44px}.ib{width:44px;height:44px}input,select,textarea{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div class="ctrl" aria-label="mockup controls">
+  <button onclick="toggleViewer()">viewer</button>
+  <button onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">theme</button>
+  <button onclick="setState('draft')">ร่าง</button><button onclick="setState('new')">ใหม่</button><button onclick="setState('confirmed')">ยืนยันแล้ว</button>
+  <button onclick="document.body.classList.toggle('dragging')">ลากไฟล์</button>
+</div>
+<div class="drop">วางไฟล์เพื่อแนบเป็นไฟล์ PO</div>
+<div class="shell">
+<aside class="side"><b>Uniflow</b><p class="muted">sidebar 240px</p></aside>
+<main>
+  <div class="top">
+    <span class="muted">←</span><h1 id="title">SO-2026-0142</h1><span class="pill" id="pill">ร่าง</span>
+    <div style="margin-left:auto;display:flex;gap:8px" id="topBtns"><button class="btn ghost">ยกเลิก PO</button></div>
+  </div>
+
+  <section class="card"><div class="pad"><div class="hgrid">
+    <div class="f-file"><label class="l">ไฟล์ PO</label>
+      <div id="fileFull" class="chip" role="button" tabindex="0" aria-expanded="false" aria-controls="viewer" onclick="toggleViewer()">
+        <span class="thumb">PDF</span><span class="fname">PO-4471_ABC.pdf</span><span class="badge" id="pending">รอบันทึก</span>
+        <button class="ib edit" aria-label="เปลี่ยนไฟล์" onclick="event.stopPropagation()">⟳</button><button class="ib edit" aria-label="เอาไฟล์ออก" onclick="event.stopPropagation()">✕</button>
+      </div>
+      <button id="fileEmpty" class="empty-file" style="display:none">⬆ แนบไฟล์ PO</button>
+      <div class="hint" id="fileHint" style="display:none">PDF / JPG / PNG ไม่เกิน 20 MB</div>
+    </div>
+    <div class="f-cust"><label class="l">ลูกค้า</label><select><option>บริษัท เอ บี ซี จำกัด (C0001)</option></select></div>
+    <div><label class="l">เลขที่ PO ลูกค้า</label><input value="4500012345"></div>
+    <div class="dates"><div><label class="l">วันที่ PO</label><input type="date" value="2026-11-29"></div><div><label class="l">กำหนดส่ง</label><input type="date" value="2026-12-15"></div></div>
+    <div class="f-addr"><label class="l">ที่อยู่จัดส่ง</label><textarea rows="2">99/1 ถ.พระราม 2 แขวงแสมดำ เขตบางขุนเทียน กรุงเทพฯ 10150</textarea></div>
+    <div class="f-note"><label class="l">หมายเหตุ</label><input value="ส่งก่อน 10 โมง ติดต่อคุณสมชาย 08x-xxx-xxxx"></div>
+  </div></div></section>
+
+  <section class="card">
+    <div class="ch"><h2>รายการ</h2><span class="muted tab">รวม <b style="color:var(--fg)">48,500.00</b></span></div>
+    <div class="lt">
+      <div class="th1"><span>#</span><span>รายละเอียดสินค้า</span><span class="num">จำนวน</span><span>หน่วย</span><span class="num">ราคา/หน่วย</span><span title="กำหนดส่งเฉพาะรายการนี้ (ไม่บังคับ)">กำหนดส่ง*</span><span class="num">รวม</span><span></span></div>
+      <div class="th2"><span></span><span class="spec"><span>ขนาด</span><span>กระดาษ</span><span>สี</span><span>งานหลังพิมพ์</span></span></div>
+      <div>
+        <div class="line"><div class="r1"><span class="muted tab">1</span><input value="โบรชัวร์ A4 พับ 3 ตอน"><input class="num tab" value="5,000"><input value="ใบ"><input class="num tab" value="4.50"><input type="date"><span class="num tab">22,500.00</span><button class="ib edit" aria-label="ลบ">🗑</button></div>
+          <div class="r2"><span></span><span class="spec"><input value="A4" aria-label="ขนาด"><input value="อาร์ตมัน 128g" aria-label="กระดาษ"><input value="4/4" aria-label="สี"><input value="พับ 3 ตอน" aria-label="งานหลังพิมพ์"></span></div></div>
+        <div class="line"><div class="r1"><span class="muted tab">2</span><input value="กล่องบรรจุภัณฑ์ ขนาด M"><input class="num tab" value="2,000"><input value="ใบ"><input class="num tab" value="13.00"><input type="date" value="2026-12-10"><span class="num tab">26,000.00</span><button class="ib edit" aria-label="ลบ">🗑</button></div>
+          <div class="r2"><span></span><span class="spec"><input value="20×15×8 ซม." aria-label="ขนาด"><input value="อาร์ตการ์ด 350g" aria-label="กระดาษ"><input value="4/0" aria-label="สี"><input value="เคลือบด้าน, ไดคัท" aria-label="งานหลังพิมพ์"></span></div></div>
+      </div>
+    </div>
+    <div class="lc">
+      <div class="line"><b class="muted">1</b> <input value="โบรชัวร์ A4 พับ 3 ตอน" style="margin-top:4px">
+        <div class="g"><input placeholder="ขนาด" value="A4"><input placeholder="กระดาษ" value="อาร์ตมัน 128g"><input placeholder="สี" value="4/4"><input placeholder="งานหลังพิมพ์" value="พับ 3 ตอน"></div>
+        <div class="g"><label><span class="mini">จำนวน</span><input class="num" value="5,000"></label><label><span class="mini">หน่วย</span><input value="ใบ"></label><label><span class="mini">ราคา/หน่วย</span><input class="num" value="4.50"></label><label><span class="mini">กำหนดส่งเฉพาะรายการนี้ (ไม่บังคับ)</span><input type="date"></label></div>
+        <div class="num tab" style="margin-top:8px">22,500.00</div></div>
+    </div>
+    <div class="foot"><button class="btn ghost sm edit">+ เพิ่มรายการ</button><span class="hint">* กำหนดส่งเฉพาะรายการนี้ (ไม่บังคับ) — เว้นว่างเพื่อใช้กำหนดส่งของ PO</span></div>
+  </section>
+
+  <section class="card">
+    <div class="ch"><h2>ความเห็น <span class="muted" id="ccount">(2)</span></h2></div>
+    <div class="pad" style="padding-top:4px" id="comments">
+      <div aria-live="polite">
+        <div class="cm"><span class="av">สม</span><div><b>สมชาย ใจดี</b> <time class="muted" style="font-size:12px" title="29 พ.ย. 2569 09:12">· 2 ชม.ที่แล้ว</time><p>ลูกค้าโทรมาขอเลื่อนรายการ 2 เป็นวันที่ 10 ธ.ค.</p></div></div>
+        <div class="cm"><span class="av">วิ</span><div><b>วิภา ศรีสุข</b> <time class="muted" style="font-size:12px">· เมื่อวาน 16:05</time><p>ราคาตามใบเสนอ Q-889 ตรวจแล้ว</p></div></div>
+      </div>
+      <div class="post"><textarea placeholder="เขียนความเห็น…" aria-label="เขียนความเห็น"></textarea><div><span class="hint" style="margin:0">⌘/Ctrl+Enter เพื่อส่ง</span><button class="btn sm">ส่ง</button></div></div>
+    </div>
+    <div class="pad" id="commentsNew" style="display:none"><div class="note-box">💬 บันทึกร่างก่อน จึงจะเขียนความเห็นได้</div></div>
+  </section>
+
+  <div class="sticky" id="sticky"><span class="sum muted tab">2 รายการ · รวม <b style="color:var(--fg)">48,500.00</b></span><button class="btn sec">บันทึกร่าง</button><button class="btn">ยืนยัน PO</button></div>
+</main>
+</div>
+
+<aside class="viewer" id="viewer" role="complementary" aria-label="ไฟล์ PO">
+  <div class="handle" role="separator" aria-orientation="vertical" tabindex="0" aria-label="ปรับความกว้าง"></div>
+  <div class="vh"><span class="fname">PO-4471_ABC.pdf</span>
+    <button class="ib" aria-label="เปิดในแท็บใหม่">↗</button>
+    <button class="ib expand" aria-label="ขยาย" onclick="document.body.classList.toggle('full')">↕</button>
+    <button class="ib" aria-label="ปิด" onclick="toggleViewer(false)">✕</button></div>
+  <div class="vb"><div class="paper"><b style="font-size:14px">PURCHASE ORDER</b><br>PO No. 4500012345 · Date 29/11/2026<br><br>
+    <table style="width:100%;border-collapse:collapse" border="1" cellpadding="4"><tr><th>Item</th><th>Qty</th><th>Price</th></tr><tr><td>Brochure A4 tri-fold, art 128g 4/4</td><td>5,000</td><td>4.50</td></tr><tr><td>Box M 20×15×8 art card 350g, matt, die-cut</td><td>2,000</td><td>13.00</td></tr></table>
+    <p>Delivery: 15/12/2026 (item 2: 10/12/2026)</p></div></div>
+</aside>
+
+<script>
+const chip=document.getElementById('fileFull');
+function toggleViewer(force){const on=document.body.classList.toggle('viewer',force);chip.setAttribute('aria-expanded',on);if(!on)document.body.classList.remove('full')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('viewer')){const inside=document.getElementById('viewer').contains(document.activeElement);toggleViewer(false);if(inside)chip.focus()}});
+chip.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleViewer()}});
+// resize handle (mouse + arrows)
+const h=document.querySelector('.handle'),root=document.documentElement;
+const setW=w=>root.style.setProperty('--vw',Math.max(360,Math.min(innerWidth*.6,w))+'px');
+const curW=()=>document.getElementById('viewer').offsetWidth;
+h.addEventListener('pointerdown',e=>{h.setPointerCapture(e.pointerId);const mv=ev=>setW(innerWidth-ev.clientX);h.addEventListener('pointermove',mv);h.addEventListener('pointerup',()=>h.removeEventListener('pointermove',mv),{once:true})});
+h.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')setW(curW()+32);if(e.key==='ArrowRight')setW(curW()-32)});
+function setState(s){
+  const ro=s==='confirmed',nw=s==='new';
+  document.querySelectorAll('main input,main select,main textarea').forEach(el=>{if(!el.closest('.post'))el.disabled=ro});
+  document.querySelectorAll('.edit').forEach(el=>el.style.display=ro?'none':'');
+  document.getElementById('sticky').style.display=ro?'none':'';
+  document.getElementById('pill').textContent=nw?'':ro?'ยืนยันแล้ว':'ร่าง';document.getElementById('pill').style.display=nw?'none':'';
+  document.getElementById('title').textContent=nw?'รับ PO ใหม่':'SO-2026-0142';
+  document.getElementById('topBtns').innerHTML=ro?'<button class="btn">วางแผนการผลิต</button><button class="btn sec">แก้ไขอีกครั้ง</button><button class="btn ghost">ยกเลิก PO</button>':nw?'':'<button class="btn ghost">ยกเลิก PO</button>';
+  document.getElementById('pending').style.display=nw?'':'none';
+  document.getElementById('comments').style.display=nw?'none':'';document.getElementById('commentsNew').style.display=nw?'':'none';
+  document.getElementById('ccount').style.display=nw?'none':'';
+}
+setState('draft');
+</script>
+</body>
+</html>

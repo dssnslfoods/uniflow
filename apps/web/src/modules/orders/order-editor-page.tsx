@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, ExternalLink, FileUp, Lock, Plus, Trash2, Workflow } from 'lucide-react'
+import { ArrowLeft, FileUp, Lock, Workflow } from 'lucide-react'
 import { useAuth } from '@/app/auth'
 import { errorMessage } from '@/lib/errors'
-import { cn } from '@/lib/utils'
 import { localDate } from '@/shared/locale'
 import { Button } from '@/shared/ui/button'
 import { Field, Input, Select, Textarea } from '@/shared/ui/input'
@@ -24,12 +23,17 @@ import {
   type OrderItem,
 } from './api'
 import { formatMoney } from './format'
+import { OrderComments } from './order-comments'
+import { OrderLines, type Line } from './order-lines'
+import { PO_FILE_TYPES, PoFileField } from './po-file-field'
+import { PoFileViewer, usePoViewer } from './po-file-viewer'
 import { SoStatusPill } from './so-status'
 
 const MAX_FILE = 20 * 1024 * 1024
 const today = localDate
+// Horizontal padding of <main> at lg (lg:px-8): the viewer sits over it, so the page gives up that much less.
+const MAIN_PAD = 32
 
-type Line = OrderItem & { key: string }
 const newKey = () => Math.random().toString(36).slice(2)
 const blankLine = (): Line => ({
   key: newKey(),
@@ -42,6 +46,9 @@ const blankLine = (): Line => ({
   due_date: null,
   note: null,
 })
+
+// Saved POs without po_file_name (before it was stored): show the last part of the storage path.
+const fileNameOf = (order: Order) => order.po_file_name || order.po_file_path?.split('/').pop() || ''
 
 export function NewOrderPage() {
   return <OrderEditor order={null} />
@@ -79,15 +86,34 @@ function OrderEditor({ order }: { order: Order | null }) {
   const [lines, setLines] = useState<Line[]>(() =>
     order?.items.length ? order.items.map((i) => ({ ...i, key: newKey() })) : [blankLine()],
   )
-  const [file, setFile] = useState<File | null>(null)
+  const [focusKey, setFocusKey] = useState<string | null>(null)
   const savedId = useRef(order?.id)
+
+  // ---- PO file: a local one waiting for Save, or the saved one (which a draft may remove on Save) ----
+  const [file, setFile] = useState<File | null>(null)
+  const [fileRemoved, setFileRemoved] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
+  const savedPath = !fileRemoved && order?.po_file_path ? order.po_file_path : null
+  const remote = usePoFileUrl(file ? null : savedPath)
+  const localUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl) }, [localUrl])
+  const fileName = file ? file.name : savedPath && order ? fileNameOf(order) : null
+  const fileUrl = localUrl ?? remote.data ?? null
+  const isImage = file ? file.type.startsWith('image/') : /\.(png|jpe?g)$/i.test(savedPath ?? '')
+  const viewer = usePoViewer(!!fileName)
+  const viewerId = useId()
+  const chip = useRef<HTMLDivElement>(null)
 
   const set = <K extends keyof OrderHeader>(k: K, v: OrderHeader[K]) => setHeader((h) => ({ ...h, [k]: v }))
   const setLine = (key: string, patch: Partial<OrderItem>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
   const setSpec = (key: string, k: keyof OrderItem['spec'], v: string) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, spec: { ...l.spec, [k]: v } } : l)))
+  function addLine() {
+    const line = blankLine()
+    setLines((ls) => [...ls, line])
+    setFocusKey(line.key)
+  }
 
   // Prefill the delivery address from the customer when it is still empty.
   function pickCustomer(id: string) {
@@ -98,11 +124,62 @@ function OrderEditor({ order }: { order: Order | null }) {
 
   function acceptFile(f: File | undefined) {
     if (!f) return
-    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(f.type)) return setFileError(t('orders.fileHint'))
-    if (f.size > MAX_FILE) return setFileError(t('orders.fileHint'))
+    if (!PO_FILE_TYPES.includes(f.type) || f.size > MAX_FILE) return setFileError(t('orders.fileHint'))
     setFileError(null)
     setFile(f)
+    setFileRemoved(false)
+    // Desktop: read the PO while keying it in. Phones keep the form in view.
+    if (viewer.desktop) viewer.setOpen(true)
   }
+
+  function removeFile() {
+    setFileError(null)
+    // A pending local file: discard only it, so the saved file (if any) comes back.
+    if (file) return setFile(null)
+    setFileRemoved(true)
+  }
+
+  // Drop a file anywhere on the page (not just a drop zone).
+  const [dragging, setDragging] = useState(false)
+  const acceptRef = useRef(acceptFile)
+  acceptRef.current = acceptFile
+  useEffect(() => {
+    if (!editable) return
+    let depth = 0
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      depth++
+      setDragging(true)
+    }
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+    }
+    const leave = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      depth = Math.max(0, depth - 1)
+      if (!depth) setDragging(false)
+    }
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      depth = 0
+      setDragging(false)
+      acceptRef.current(e.dataTransfer?.files[0])
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  }, [editable])
 
   const filled = lines.filter((l) => l.description.trim() || l.qty > 0)
   const total = orderTotal(filled)
@@ -115,6 +192,7 @@ function OrderEditor({ order }: { order: Order | null }) {
       header: { ...header, customer_po_no: header.customer_po_no.trim(), note: header.note?.trim() || null },
       items: filled.map(({ key: _key, ...item }) => item),
       file,
+      removeFile: fileRemoved && !!order?.po_file_path,
     })
   }
 
@@ -122,6 +200,7 @@ function OrderEditor({ order }: { order: Order | null }) {
     try {
       const id = await persist()
       setFile(null)
+      setFileRemoved(false)
       toast({ tone: 'success', message: t('common.saved') })
       if (!order) navigate({ to: '/orders/$orderId', params: { orderId: id } })
     } catch {
@@ -147,9 +226,18 @@ function OrderEditor({ order }: { order: Order | null }) {
   }
 
   const error = save.error ?? confirm.error
+  const sheetOpen = viewer.open && !viewer.desktop
+  // Push, don't cover: the page makes room for the viewer (desktop: on the right; phones: below).
+  const pushStyle = viewer.open
+    ? viewer.desktop
+      ? { marginRight: Math.max(0, viewer.width - MAIN_PAD) }
+      : viewer.expanded
+        ? undefined
+        : { paddingBottom: '55vh' }
+    : undefined
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="transition-[margin] duration-180 ease-out" style={pushStyle}>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Link to="/orders" className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:p-3" aria-label={t('common.back')}>
           <ArrowLeft className="size-5" />
@@ -179,25 +267,33 @@ function OrderEditor({ order }: { order: Order | null }) {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <PoFilePane
-          path={order?.po_file_path ?? null}
-          file={file}
-          editable={editable}
-          error={fileError}
-          onFile={acceptFile}
-        />
+      <div className="flex flex-col gap-4">
+        {order && order.status !== 'draft' && (
+          <p className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
+            <Lock className="size-4" aria-hidden />
+            {order.status === 'cancelled' ? t('orders.readOnlyCancelled') : t('orders.readOnly')}
+          </p>
+        )}
 
-        <div className="flex flex-col gap-4">
-          {!editable && order && (
-            <p className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
-              <Lock className="size-4" aria-hidden />
-              {t('orders.readOnly')}
-            </p>
-          )}
-
-          <section className="grid gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 sm:grid-cols-2">
-            <Field label={t('orders.customer')} className="sm:col-span-2">
+        <section className="@container rounded-[var(--radius-card)] border border-border bg-surface p-5">
+          <div className="grid grid-cols-1 items-start gap-4 @min-[480px]:grid-cols-2 @min-[720px]:grid-cols-4">
+            <PoFileField
+              ref={chip}
+              name={fileName}
+              size={file?.size}
+              isImage={isImage}
+              thumbUrl={isImage ? fileUrl : null}
+              pending={!!file}
+              uploading={!!file && save.isPending}
+              editable={editable}
+              error={fileError}
+              viewerOpen={viewer.open}
+              viewerId={viewerId}
+              onToggleViewer={() => viewer.setOpen(!viewer.open)}
+              onFile={acceptFile}
+              onRemove={removeFile}
+            />
+            <Field label={t('orders.customer')} className="@min-[480px]:col-span-2">
               {(id) => (
                 <Select id={id} value={header.customer_id} onChange={(e) => pickCustomer(e.target.value)} disabled={!editable} required>
                   <option value="" disabled>{t('orders.selectCustomer')}</option>
@@ -208,181 +304,84 @@ function OrderEditor({ order }: { order: Order | null }) {
             <Field label={t('orders.poNo')}>
               {(id) => <Input id={id} value={header.customer_po_no} onChange={(e) => set('customer_po_no', e.target.value)} disabled={!editable} required />}
             </Field>
-            <Field label={t('orders.poDate')}>
-              {(id) => <Input id={id} type="date" value={header.po_date} onChange={(e) => set('po_date', e.target.value)} disabled={!editable} required />}
-            </Field>
-            <Field label={t('orders.dueDate')}>
-              {(id) => <Input id={id} type="date" value={header.due_date ?? ''} onChange={(e) => set('due_date', e.target.value || null)} disabled={!editable} />}
-            </Field>
-            <Field label={t('orders.note')}>
-              {(id) => <Input id={id} value={header.note ?? ''} onChange={(e) => set('note', e.target.value)} disabled={!editable} />}
-            </Field>
-            <Field label={t('orders.deliveryAddress')} className="sm:col-span-2">
+            {/* The two dates stay side by side on narrow screens; at 4 columns they become plain grid cells. */}
+            <div className="grid grid-cols-2 items-start gap-4 @min-[480px]:col-span-2 @min-[720px]:contents">
+              <Field label={t('orders.poDate')}>
+                {(id) => <Input id={id} type="date" value={header.po_date} onChange={(e) => set('po_date', e.target.value)} disabled={!editable} required />}
+              </Field>
+              <Field label={t('orders.dueDate')}>
+                {(id) => <Input id={id} type="date" value={header.due_date ?? ''} onChange={(e) => set('due_date', e.target.value || null)} disabled={!editable} />}
+              </Field>
+            </div>
+            <Field label={t('orders.deliveryAddress')} className="@min-[480px]:col-span-2">
               {(id) => (
-                <Textarea id={id} rows={2} value={header.delivery_info.address ?? ''} disabled={!editable}
+                <Textarea id={id} rows={2} className="min-h-0" value={header.delivery_info.address ?? ''} disabled={!editable}
                   onChange={(e) => set('delivery_info', { ...header.delivery_info, address: e.target.value })} />
               )}
             </Field>
-          </section>
+            <Field label={t('orders.note')} className="@min-[480px]:col-span-2 @min-[720px]:col-span-4">
+              {(id) => <Input id={id} value={header.note ?? ''} onChange={(e) => set('note', e.target.value)} disabled={!editable} />}
+            </Field>
+          </div>
+        </section>
 
-          <section className="rounded-[var(--radius-card)] border border-border bg-surface">
-            <header className="flex items-center justify-between border-b border-border px-5 py-3">
-              <h2 className="font-semibold">{t('orders.items')}</h2>
-              <span className="tabular text-sm text-muted">{t('common.total')} <b className="text-fg">{formatMoney(total)}</b></span>
-            </header>
-            <ol className="flex flex-col">
-              {lines.map((l, i) => (
-                <li key={l.key} className={cn('grid gap-2 px-5 py-4 sm:grid-cols-12', i && 'border-t border-border')}>
-                  <div className="tabular flex items-start pt-2 text-sm font-semibold text-muted sm:col-span-1">{i + 1}</div>
-                  <Input
-                    aria-label={t('orders.description')}
-                    placeholder={t('orders.description')}
-                    className="sm:col-span-11"
-                    value={l.description}
-                    disabled={!editable}
-                    onChange={(e) => setLine(l.key, { description: e.target.value })}
-                  />
-                  <div className="grid grid-cols-2 gap-2 sm:col-span-11 sm:col-start-2 sm:grid-cols-4">
-                    {(['size', 'paper', 'colors', 'finishing'] as const).map((k) => (
-                      <Input key={k} aria-label={t(`orders.${k}`)} placeholder={t(`orders.${k}`)} className="h-8 text-[13px]"
-                        value={l.spec[k] ?? ''} disabled={!editable} onChange={(e) => setSpec(l.key, k, e.target.value)} />
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:col-span-11 sm:col-start-2 sm:grid-cols-[1fr_0.7fr_1fr_1.2fr_auto] sm:items-end">
-                    <MiniField label={t('orders.qty')}>
-                      <Input type="number" inputMode="decimal" min={0} step="any" className="tabular h-8 text-right"
-                        value={l.qty || ''} disabled={!editable} onChange={(e) => setLine(l.key, { qty: Number(e.target.value || 0) })} />
-                    </MiniField>
-                    <MiniField label={t('orders.uom')}>
-                      <Input className="h-8" value={l.uom} disabled={!editable} onChange={(e) => setLine(l.key, { uom: e.target.value })} />
-                    </MiniField>
-                    <MiniField label={t('orders.unitPrice')}>
-                      <Input type="number" inputMode="decimal" min={0} step="any" className="tabular h-8 text-right"
-                        value={l.unit_price || ''} disabled={!editable} onChange={(e) => setLine(l.key, { unit_price: Number(e.target.value || 0) })} />
-                    </MiniField>
-                    <MiniField label={t('orders.lineDue')}>
-                      <Input type="date" className="h-8" value={l.due_date ?? ''} disabled={!editable} onChange={(e) => setLine(l.key, { due_date: e.target.value || null })} />
-                    </MiniField>
-                    <div className="flex h-8 items-center justify-end gap-2">
-                      <span className="tabular text-sm font-medium">{formatMoney(l.qty * l.unit_price)}</span>
-                      {editable && lines.length > 1 && (
-                        <button type="button" aria-label={t('common.delete')} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-status-risk pointer-coarse:p-3"
-                          onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                          <Trash2 className="size-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {editable && (
-              <div className="border-t border-border px-5 py-3">
-                <Button variant="ghost" size="sm" onClick={() => setLines((ls) => [...ls, blankLine()])}>
-                  <Plus className="size-4" aria-hidden />
-                  {t('orders.addLine')}
-                </Button>
-              </div>
-            )}
-          </section>
+        <OrderLines
+          lines={lines}
+          total={total}
+          editable={editable}
+          onChange={setLine}
+          onSpec={setSpec}
+          onRemove={(key) => setLines((ls) => ls.filter((x) => x.key !== key))}
+          onAdd={addLine}
+          focusKey={focusKey}
+        />
 
-          {error && <ErrorNote>{errorMessage(error)}</ErrorNote>}
+        <OrderComments orderId={order?.id ?? null} />
 
-          {editable && (
-            <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-border bg-bg/90 px-1 py-3 backdrop-blur">
-              <Button variant="secondary" onClick={onSaveDraft} loading={save.isPending && !confirm.isPending} disabled={busy || !header.customer_id || !header.customer_po_no.trim()}>
-                {t('orders.saveDraft')}
-              </Button>
-              <Button onClick={onConfirm} loading={confirm.isPending} disabled={busy || !header.customer_id || !header.customer_po_no.trim() || filled.length === 0}>
-                {t('orders.confirm')}
-              </Button>
-            </div>
-          )}
-        </div>
+        {error && <ErrorNote>{errorMessage(error)}</ErrorNote>}
+
+        {editable && !(sheetOpen && viewer.expanded) && (
+          <div
+            className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-bg/90 px-1 py-3 backdrop-blur"
+            // Phones: ride above the 55vh sheet instead of under it.
+            style={sheetOpen ? { bottom: '55vh' } : undefined}
+          >
+            <span className="tabular mr-auto text-sm text-muted">
+              <span className="hidden sm:inline">{t('orders.lineCount', { count: filled.length })} · </span>
+              {t('common.total')} <b className="text-fg">{formatMoney(total)}</b>
+            </span>
+            <Button variant="secondary" onClick={onSaveDraft} loading={save.isPending && !confirm.isPending} disabled={busy || !header.customer_id || !header.customer_po_no.trim()}>
+              {t('orders.saveDraft')}
+            </Button>
+            <Button onClick={onConfirm} loading={confirm.isPending} disabled={busy || !header.customer_id || !header.customer_po_no.trim() || filled.length === 0}>
+              {t('orders.confirm')}
+            </Button>
+          </div>
+        )}
       </div>
-    </div>
-  )
-}
 
-function MiniField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-[11px] text-muted">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-type PaneProps = { path: string | null; file: File | null; editable: boolean; error: string | null; onFile: (f: File | undefined) => void }
-
-// Left pane: the customer's PO beside the form, so lines are keyed in while reading it (D-13).
-function PoFilePane({ path, file, editable, error, onFile }: PaneProps) {
-  const { t } = useTranslation()
-  const remote = usePoFileUrl(file ? null : path)
-  const input = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
-
-  const localUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl) }, [localUrl])
-
-  const url = localUrl ?? remote.data ?? null
-  const isImage = file ? file.type.startsWith('image/') : /\.(png|jpe?g)$/i.test(path ?? '')
-
-  function onDrop(e: DragEvent) {
-    e.preventDefault()
-    setDragging(false)
-    if (editable) onFile(e.dataTransfer.files[0])
-  }
-
-  return (
-    <section
-      className="flex min-h-[420px] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface lg:sticky lg:top-6 lg:h-[calc(100vh-7rem)]"
-      onDragOver={(e) => { e.preventDefault(); if (editable) setDragging(true) }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
-    >
-      <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
-        <h2 className="text-sm font-semibold">{t('orders.file')}</h2>
-        <div className="flex gap-1">
-          {url && (
-            <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-fg">
-              <ExternalLink className="size-3.5" aria-hidden />
-              {t('orders.openFile')}
-            </a>
-          )}
-          {editable && url && (
-            <button type="button" onClick={() => input.current?.click()} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-fg">
-              {t('orders.replaceFile')}
-            </button>
-          )}
-        </div>
-      </header>
-
-      <input ref={input} type="file" accept="application/pdf,image/png,image/jpeg" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-
-      {url ? (
-        isImage ? (
-          <div className="flex-1 overflow-auto bg-surface-2 p-3"><img src={url} alt={t('orders.file')} className="mx-auto max-w-full" /></div>
-        ) : (
-          <iframe src={url} title={t('orders.file')} className="flex-1 bg-surface-2" />
-        )
-      ) : (
-        <button
-          type="button"
-          disabled={!editable}
-          onClick={() => input.current?.click()}
-          className={cn(
-            'm-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border text-muted transition-colors',
-            editable && 'hover:border-brand hover:text-brand',
-            dragging && 'border-brand bg-brand/5 text-brand',
-          )}
-        >
-          <FileUp className="size-8" aria-hidden />
-          <span className="font-medium">{editable ? t('orders.dropFile') : t('orders.noFile')}</span>
-          {editable && <span className="text-xs">{t('orders.fileHint')}</span>}
-        </button>
+      {fileName && (
+        <PoFileViewer
+          id={viewerId}
+          viewer={viewer}
+          name={fileName}
+          url={fileUrl}
+          isImage={isImage}
+          loading={!file && remote.isLoading}
+          error={!file && !!remote.error}
+          onRetry={() => remote.refetch()}
+          returnFocus={chip}
+        />
       )}
-      {error && <p className="border-t border-border px-4 py-2 text-xs text-status-risk">{error}</p>}
-    </section>
+
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-20 grid place-items-center border-2 border-dashed border-brand bg-brand/5 print:hidden" aria-hidden>
+          <span className="flex items-center gap-2 rounded-xl bg-surface px-4 py-3 text-base font-semibold text-brand shadow-lg">
+            <FileUp className="size-5" />
+            {t('orders.dropToAttach')}
+          </span>
+        </div>
+      )}
+    </div>
   )
 }

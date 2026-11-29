@@ -110,7 +110,7 @@ export const contentEn: ManualText = {
       {
         steps: [
           'Go to [[nav.orders]] and press [[orders.add]].',
-          'Upload the PO file (PDF / JPG / PNG, up to 20 MB) as the reference copy.',
+          'Attach the PO file in [[orders.file]] (PDF / JPG / PNG, up to 20 MB), or drop it anywhere on the page, as the reference copy. Click the file name to view the PO beside the form while you type.',
           'Pick the customer and enter [[orders.poNo]], [[orders.poDate]] and [[orders.dueDate]].',
           'Fill in the lines: description, size, paper, colors, finishing, quantity, unit and price. Press [[orders.addLine]] for another line.',
           'Press [[orders.saveDraft]] if it is not complete yet. Once checked, press [[orders.confirm]].',
