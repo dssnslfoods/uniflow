@@ -326,7 +326,7 @@ export const contentTh: ManualText = {
           'ไปที่ [[nav.deliveries]] งานที่ผลิตครบจะอยู่ในส่วน [[delivery.ready]] จัดกลุ่มตาม PO',
           'กด [[delivery.create]]',
           'ตรวจ [[delivery.qty]] ระบบใส่ยอดที่เหลือให้ ถ้าแบ่งส่งให้แก้เป็นจำนวนของรอบนี้',
-          'ใส่ [[delivery.receiver]] [[delivery.date]] แล้วบันทึก',
+          'ใส่ [[delivery.receiver]] [[delivery.date]] (ต้องไม่ย้อนหลังวันนี้) แล้วบันทึก',
           'พิมพ์ใบส่งของให้ผู้ส่งและผู้รับเซ็น ใบเก่าพิมพ์ซ้ำได้จาก [[delivery.history]]',
           'ถ้ากรอกผิด กด [[common.edit]] ใน [[delivery.history]] แก้ [[delivery.receiver]] [[delivery.date]] [[delivery.address]] และ [[delivery.note]] ได้ จำนวนที่ส่งแก้ไม่ได้ แล้วพิมพ์ใบใหม่',
         ],

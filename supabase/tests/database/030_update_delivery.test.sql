@@ -1,7 +1,7 @@
--- D-27: correct the details of an issued delivery note, never its quantities.
+-- D-27: correct the details of an issued delivery note, never its quantities. D-28: its date.
 begin;
 \ir ../helpers/auth.sql
-select plan(22);
+select plan(36);
 
 create temp table t_ctx as select tests.tenant(tests.user('owner@s.test'), 'S') as tenant_s,
                                   tests.tenant(tests.user('owner@o.test'), 'O') as tenant_o;
@@ -33,13 +33,41 @@ select api.approve_po_plan((select id from app.sales_orders), null);
 select api.release_jobs(array[(select id from t_job)]);
 select api.start_step((select id from app.job_steps));
 select api.complete_step((select id from app.job_steps), 100, 0, null);
+-- Issuing a note checks its date (D-28), and a refusal leaves nothing behind
+reset role;
+-- Midnight that starts today in the shop's time zone, plus some days.
+create function tests.day(p_days int) returns timestamptz language sql stable as $$
+  select ((now() at time zone 'Asia/Bangkok')::date + p_days)::timestamp at time zone 'Asia/Bangkok'
+$$;
+create function tests.ship_at(p_at timestamptz) returns uuid language sql as $$
+  select api.create_delivery((select id from app.sales_orders),
+    jsonb_build_array(jsonb_build_object('job_id', (select id from t_job), 'qty', 1)), null, null, p_at)
+$$;
+-- Issues the note, then undoes it: 'accepted' means the date passed.
+create function tests.try_ship_at(p_at timestamptz) returns void language plpgsql as $$
+begin
+  perform tests.ship_at(p_at);
+  raise exception 'accepted';
+end
+$$;
+grant execute on function tests.day(int), tests.ship_at(timestamptz), tests.try_ship_at(timestamptz) to authenticated;
+select tests.login(tests.user('owner@s.test'));
+select throws_ok($$ select tests.ship_at('infinity') $$, 'P0001', 'delivery.date_invalid', 'issuing: an infinite date is refused');
+select throws_ok($$ select tests.ship_at('-infinity') $$, 'P0001', 'delivery.date_invalid', 'issuing: in either direction');
+select throws_ok($$ select tests.ship_at('20261-11-30') $$, 'P0001', 'delivery.date_invalid', 'issuing: a mistyped year is refused');
+select throws_ok($$ select tests.ship_at(tests.day(0) - interval '1 second') $$, 'P0001', 'delivery.date_past', 'issuing: yesterday is refused');
+select throws_ok($$ select tests.ship_at('2100-01-01 00:00+07') $$, 'P0001', 'delivery.date_invalid', 'issuing: 2100 is refused on the shop''s calendar');
+select throws_ok($$ select tests.try_ship_at('2099-12-31 23:59:59+07') $$, 'P0001', 'accepted', 'issuing: the last moment of 2099 is fine');
+select is((select count(*)::int from app.deliveries), 0, 'issuing: no note is left behind');
+select throws_ok($$ select tests.try_ship_at(tests.day(0)) $$, 'P0001', 'accepted', 'issuing: any time today is fine');
+select throws_ok($$ select tests.try_ship_at(tests.day(5)) $$, 'P0001', 'accepted', 'issuing: so is a later day');
 create temp table t_dlv as
 select api.create_delivery((select id from app.sales_orders),
   jsonb_build_array(jsonb_build_object('job_id', (select id from t_job), 'qty', 100))) as id;
 grant select on t_dlv to public;
 
-select lives_ok($$ select api.update_delivery((select id from t_dlv), '2026-11-20 09:00+07', ' สมชาย ', ' คลัง 2 ', ' โทรก่อนส่ง ') $$, 'an admin edits the details');
-select is((select delivered_at from app.deliveries), '2026-11-20 09:00+07'::timestamptz, 'the date changes');
+select lives_ok($$ select api.update_delivery((select id from t_dlv), '2099-06-01 09:00+07', ' สมชาย ', ' คลัง 2 ', ' โทรก่อนส่ง ') $$, 'an admin edits the details');
+select is((select delivered_at from app.deliveries), '2099-06-01 09:00+07'::timestamptz, 'the date changes');
 select is((select receiver_name from app.deliveries), 'สมชาย', 'the receiver changes, trimmed');
 select is((select address from app.deliveries), 'คลัง 2', 'the address changes');
 select is((select note from app.deliveries), 'โทรก่อนส่ง', 'the note changes');
@@ -48,8 +76,16 @@ select is((select qty from app.delivery_items), 100.000, 'the quantity is untouc
 select is((select status::text from app.jobs), 'completed', 'the job keeps its status');
 select is((select status::text from app.sales_orders), 'delivered', 'and so does the PO');
 
-select lives_ok($$ select api.update_delivery((select id from t_dlv), '2026-11-20 09:00+07', '', null, ' ') $$, 'details can be cleared');
+select lives_ok($$ select api.update_delivery((select id from t_dlv), '2099-06-01 09:00+07', '', null, ' ') $$, 'details can be cleared');
 select ok((select receiver_name is null and address is null and note is null from app.deliveries), 'blank is stored as empty');
+select throws_ok($$ select api.update_delivery((select id from t_dlv), tests.day(-1), null, null, null) $$, 'P0001', 'delivery.date_past', 'cannot move to a past day');
+select lives_ok($$ select api.update_delivery((select id from t_dlv), tests.day(0), null, null, null) $$, 'can move to today');
+reset role;
+update app.deliveries set delivered_at = tests.day(-10) + interval '9 hours';
+select tests.login(tests.user('owner@s.test'));
+select lives_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), null, null, 'แก้หมายเหตุ') $$, 'an old note keeps its day while other details change');
+select is((select note from app.deliveries), 'แก้หมายเหตุ', 'and the details are saved');
+select throws_ok($$ select api.update_delivery((select id from t_dlv), tests.day(-9), null, null, null) $$, 'P0001', 'delivery.date_past', 'but cannot move to another past day');
 select throws_ok($$ select api.update_delivery((select id from t_dlv), null, null, null, null) $$, 'P0001', 'delivery.date_required', 'a date is required');
 select throws_ok($$ select api.update_delivery((select id from t_dlv), 'infinity', null, null, null) $$, 'P0001', 'delivery.date_invalid', 'an infinite date is refused');
 select throws_ok($$ select api.update_delivery((select id from t_dlv), '-infinity', null, null, null) $$, 'P0001', 'delivery.date_invalid', 'in either direction');

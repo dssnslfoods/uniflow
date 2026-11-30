@@ -16,6 +16,9 @@ import { useTenant } from '../settings/api'
 import { useCloseJobShort, useCreateDelivery, useDeliverableJobs, useDeliveries, useDelivery, useUpdateDelivery, type DeliverableJob, type Delivery } from './api'
 import { JobLink } from '../production/job-link'
 
+// Last day the database accepts (D-28); the first is today.
+const DATE_MAX = '2099-12-31'
+
 const delivered = (j: DeliverableJob) => j.delivered.reduce((s, d) => s + Number(d.qty), 0)
 // Only good pieces can go out (D-24).
 const deliverable = (j: DeliverableJob) => Math.max(Math.min(Number(j.qty), j.good_qty) - delivered(j), 0)
@@ -181,7 +184,7 @@ function CreateDrawer({ jobs, onClose }: { jobs: DeliverableJob[]; onClose: () =
         </ul>
         <div className="grid grid-cols-2 gap-4">
           <Field label={t('delivery.receiver')}>{(id) => <Input id={id} value={receiver} onChange={(e) => setReceiver(e.target.value)} />}</Field>
-          <Field label={t('delivery.date')}>{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}</Field>
+          <Field label={t('delivery.date')}>{(id) => <Input id={id} type="date" min={localDate()} max={DATE_MAX} value={date} onChange={(e) => setDate(e.target.value)} required />}</Field>
         </div>
         <Field label={t('delivery.note')}>{(id) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       </form>
@@ -195,7 +198,8 @@ function EditDrawer({ delivery, onClose }: { delivery: Delivery; onClose: () => 
   const toast = useToast()
   const update = useUpdateDelivery()
   const sentAt = new Date(delivery.delivered_at)
-  const [date, setDate] = useState(toLocalDate(sentAt))
+  const oldDate = toLocalDate(sentAt)   // an old note may keep its day, not move to another past one
+  const [date, setDate] = useState(oldDate)
   const [receiver, setReceiver] = useState(delivery.receiver_name ?? '')
   const [address, setAddress] = useState(delivery.address ?? '')
   const [note, setNote] = useState(delivery.note ?? '')
@@ -206,7 +210,7 @@ function EditDrawer({ delivery, onClose }: { delivery: Delivery; onClose: () => 
       {
         p_delivery: delivery.id,
         // Only the day is edited; the time of day stays.
-        p_delivered_at: date === toLocalDate(sentAt) ? delivery.delivered_at : new Date(`${date}T${sentAt.toTimeString().slice(0, 8)}`).toISOString(),
+        p_delivered_at: date === oldDate ? delivery.delivered_at : new Date(`${date}T${sentAt.toTimeString().slice(0, 8)}`).toISOString(),
         p_receiver: receiver || null,
         p_address: address || null,
         p_note: note || null,
@@ -235,7 +239,7 @@ function EditDrawer({ delivery, onClose }: { delivery: Delivery; onClose: () => 
         </ul>
         <div className="grid grid-cols-2 gap-4">
           <Field label={t('delivery.receiver')}>{(id) => <Input id={id} value={receiver} onChange={(e) => setReceiver(e.target.value)} />}</Field>
-          <Field label={t('delivery.date')}>{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}</Field>
+          <Field label={t('delivery.date')}>{(id) => <Input id={id} type="date" min={date === oldDate && oldDate < localDate() ? oldDate : localDate()} max={DATE_MAX} value={date} onChange={(e) => setDate(e.target.value)} required />}</Field>
         </div>
         <Field label={t('delivery.address')}>{(id) => <Textarea id={id} rows={3} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
         <Field label={t('delivery.note')}>{(id) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>

@@ -326,7 +326,7 @@ export const contentEn: ManualText = {
           'Go to [[nav.deliveries]]. Finished work is under [[delivery.ready]], grouped by PO.',
           'Press [[delivery.create]].',
           'Check [[delivery.qty]]. It defaults to the remaining quantity; change it for a part delivery.',
-          'Enter [[delivery.receiver]] and [[delivery.date]], then save.',
+          'Enter [[delivery.receiver]] and [[delivery.date]] (today or later), then save.',
           'Print the note for sender and receiver to sign. Older notes can be reprinted from [[delivery.history]].',
           'To correct a note, press [[common.edit]] in [[delivery.history]]. You can change [[delivery.receiver]], [[delivery.date]], [[delivery.address]] and [[delivery.note]], but not quantities. Then print it again.',
         ],
