@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from './auth'
@@ -12,15 +12,17 @@ export function useTenantRealtime() {
   const { claims, session } = useAuth()
   const qc = useQueryClient()
   const tenantId = claims?.tenant_id
-  const token = session?.access_token
+  const userId = session?.user.id
+  const token = useRef(session?.access_token)
+  token.current = session?.access_token
 
   useEffect(() => {
-    if (!tenantId || !token) return
+    if (!tenantId || !userId || !token.current) return
     let timer: ReturnType<typeof setTimeout> | undefined
     let cancelled = false
     let channel: ReturnType<typeof supabase.channel> | undefined
 
-    supabase.realtime.setAuth(token).then(() => {
+    supabase.realtime.setAuth(token.current).then(() => {
       if (cancelled) return
       channel = supabase
         .channel(`tenant:${tenantId}:board`, { config: { private: true } })
@@ -38,5 +40,7 @@ export function useTenantRealtime() {
       clearTimeout(timer)
       if (channel) supabase.removeChannel(channel)
     }
-  }, [tenantId, token, qc])
+    // Not the token: supabase-js hands each refreshed one to the open channel. Rejoining for it would
+    // miss the events of that moment.
+  }, [tenantId, userId, qc])
 }
