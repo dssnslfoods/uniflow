@@ -293,6 +293,7 @@ export type BoardStep = {
   resumed_at: string | null
   run_minutes: number
   is_rework: boolean
+  last_seq: number   // the job's last stage: open steps always include it
   job: {
     id: string
     job_no: string
@@ -330,7 +331,10 @@ export function useBoard() {
       ])
       if (steps.error) throw steps.error
       if (approved.error) throw approved.error
-      return { steps: steps.data as unknown as BoardStep[], approved: approved.data as unknown as ApprovedJob[] }
+      const open = steps.data as unknown as Omit<BoardStep, 'last_seq'>[]
+      const last = new Map<string, number>()
+      for (const s of open) last.set(s.job_id, Math.max(last.get(s.job_id) ?? 0, s.seq))
+      return { steps: open.map((s): BoardStep => ({ ...s, last_seq: last.get(s.job_id) ?? s.seq })), approved: approved.data as unknown as ApprovedJob[] }
     },
   })
 }

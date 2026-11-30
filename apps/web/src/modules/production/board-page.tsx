@@ -663,6 +663,15 @@ function Card({ step, processName, dimmed, lifted, onFocusJob, onOpen, onMoveTo 
       }}
     >
       <div className="flex items-center gap-1.5 text-[11px] text-muted">
+        {/* Filled = the stage the job is at now; outlined = still waiting for earlier stages. */}
+        <span
+          className={cn(
+            'tabular shrink-0 rounded-md border px-2 py-0.5 text-[13px] font-bold leading-5',
+            step.status === 'pending' ? 'border-border bg-surface-2 text-fg' : 'border-brand bg-brand text-brand-fg',
+          )}
+        >
+          {t('board.stageOf', { n: step.seq, total: step.last_seq })}
+        </span>
         <button
           type="button"
           className="font-semibold hover:text-brand"
@@ -671,7 +680,6 @@ function Card({ step, processName, dimmed, lifted, onFocusJob, onOpen, onMoveTo 
         >
           {step.job.job_no}
         </button>
-        <span>· {t('board.stage', { n: step.seq })}</span>
         {step.job.is_at_risk && <AlertTriangle className="ml-auto size-3.5 text-status-risk" aria-label={t('board.atRisk')} />}
         {onMoveTo && <SuggestButton stepId={step.id} currentMachine={step.machine_id} onPick={onMoveTo} className={step.job.is_at_risk ? '' : 'ml-auto'} />}
       </div>
