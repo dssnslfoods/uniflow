@@ -1,7 +1,7 @@
 -- PO intake → Sales Order (M3, D-09, D-17).
 begin;
 \ir ../helpers/auth.sql
-select plan(18);
+select plan(21);
 
 create temp table t_ctx as
 select tests.tenant(tests.user('admin@a.test'), 'A') as tenant_a,
@@ -82,6 +82,13 @@ grant select on t_leak to public;
 select tests.login(tests.user('sup@a.test'));
 select throws_ok($$ insert into app.sales_orders (customer_id, customer_po_no) select id, 'PO-X' from t_leak $$,
                  '23503', null, 'cannot attach another tenant''s customer');
+
+-- The delivery address has a limit (it is copied to delivery notes)
+reset role;
+select set_config('app.bypass_order_guard', 'on', true);
+select throws_ok($$ update app.sales_orders set delivery_info = jsonb_build_object('address', repeat('ก', 1001)) $$, '23514', null, 'a PO address has a limit');
+select lives_ok($$ update app.sales_orders set delivery_info = jsonb_build_object('address', repeat('ก', 1000)) $$, 'up to it is fine');
+select lives_ok($$ update app.sales_orders set delivery_info = '{}' $$, 'so is none');
 
 select * from finish();
 rollback;

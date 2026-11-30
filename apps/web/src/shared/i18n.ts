@@ -182,6 +182,7 @@ const th = {
     noTemplate: 'ไม่ผูก Template',
     retire: 'เลิกใช้งาน',
     restore: 'ใช้งานอีกครั้ง',
+    duplicate: 'มีประเภทงานชื่อนี้แล้ว (รวมที่เลิกใช้)',
   },
   templates: {
     title: 'Workflow Template',
@@ -1060,6 +1061,7 @@ const th = {
   errors: {
     unknown: 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง',
     duplicate: 'ข้อมูลนี้มีอยู่แล้ว (รหัสซ้ำ)',
+    invalidValue: 'มีข้อมูลที่ไม่ถูกต้องหรือยาวเกินไป',
     auth: {
       required: 'กรุณาเข้าสู่ระบบ',
       forbidden: 'คุณไม่มีสิทธิ์ทำรายการนี้',
@@ -1390,6 +1392,7 @@ const en: typeof th = {
     noTemplate: 'No template',
     retire: 'Retire',
     restore: 'Use again',
+    duplicate: 'A type with this name exists already (maybe retired)',
   },
   templates: {
     title: 'Workflow templates',
@@ -2268,6 +2271,7 @@ const en: typeof th = {
   errors: {
     unknown: 'Something went wrong. Please try again.',
     duplicate: 'This already exists (duplicate code)',
+    invalidValue: 'Some value is not valid or is too long',
     auth: {
       required: 'Please sign in',
       forbidden: "You don't have permission to do this",

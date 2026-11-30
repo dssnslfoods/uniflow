@@ -10,6 +10,7 @@ import { Field, Input, Select, Textarea } from '@/shared/ui/input'
 import { ErrorNote, ListSkeleton } from '@/shared/ui/page'
 import { useToast } from '@/shared/ui/toast'
 import { defaultAddress, useCustomers } from '../masters/customers/api'
+import { useJobTypes } from '../masters/templates/api'
 import {
   orderTotal,
   useCancelOrder,
@@ -30,6 +31,7 @@ import { PoFileViewer, usePoViewer } from './po-file-viewer'
 import { SoStatusPill } from './so-status'
 
 const MAX_FILE = 20 * 1024 * 1024
+const ADDRESS_MAX = 1000   // as sales_orders_address_length
 const today = localDate
 // Horizontal padding of <main> at lg (lg:px-8): the viewer sits over it, so the page gives up that much less.
 const MAIN_PAD = 32
@@ -52,12 +54,15 @@ const blankLine = (): Line => ({
 const fileNameOf = (order: Order) => order.po_file_name || order.po_file_path?.split('/').pop() || ''
 
 export function NewOrderPage() {
+  // Whether lines have a job type column is known before they are drawn, so nothing jumps.
+  if (useJobTypes().isLoading) return <ListSkeleton />
   return <OrderEditor order={null} />
 }
 
 export function OrderEditorPage({ orderId }: { orderId: string }) {
   const order = useOrder(orderId)
-  if (order.isLoading) return <ListSkeleton />
+  const types = useJobTypes()
+  if (order.isLoading || types.isLoading) return <ListSkeleton />
   if (order.error) return <ErrorNote>{errorMessage(order.error)}</ErrorNote>
   return <OrderEditor key={`${order.data!.id}-${order.data!.status}`} order={order.data!} />
 }
@@ -316,7 +321,7 @@ function OrderEditor({ order }: { order: Order | null }) {
             </div>
             <Field label={t('orders.deliveryAddress')} className="@min-[480px]:col-span-2">
               {(id) => (
-                <Textarea id={id} rows={2} className="min-h-0" value={header.delivery_info.address ?? ''} disabled={!editable}
+                <Textarea id={id} rows={2} className="min-h-0" maxLength={ADDRESS_MAX} value={header.delivery_info.address ?? ''} disabled={!editable}
                   onChange={(e) => set('delivery_info', { ...header.delivery_info, address: e.target.value })} />
               )}
             </Field>

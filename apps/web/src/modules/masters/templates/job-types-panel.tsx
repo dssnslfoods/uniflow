@@ -11,6 +11,9 @@ import { useJobTypes, useSaveJobType, type JobType, type Template } from './api'
 
 const MAX_NAME = 100
 
+const saveError = (t: (k: string) => string, e: unknown) =>
+  (e as { code?: string } | null)?.code === '23505' ? t('jobTypes.duplicate') : errorMessage(e)
+
 // Job types (D-29): chosen on a PO line, they decide which template a new job is offered.
 export function JobTypesPanel({ templates, canEdit }: { templates: Template[]; canEdit: boolean }) {
   const { t } = useTranslation()
@@ -30,7 +33,7 @@ export function JobTypesPanel({ templates, canEdit }: { templates: Template[]; c
           setTemplateId('')
           toast({ tone: 'success', message: t('common.saved') })
         },
-        onError: (er) => toast({ tone: 'error', message: errorMessage(er) }),
+        onError: (er) => toast({ tone: 'error', message: saveError(t, er) }),
       },
     )
   }
@@ -47,7 +50,7 @@ export function JobTypesPanel({ templates, canEdit }: { templates: Template[]; c
         <>
           {types.data!.length === 0 && <p className="mb-3 text-sm text-muted">{t('jobTypes.empty')}</p>}
           <ul className="flex flex-col gap-2">
-            {types.data!.map((jt) => <TypeRow key={`${jt.id}-${jt.name}`} type={jt} templates={templates} canEdit={canEdit} />)}
+            {types.data!.map((jt) => <TypeRow key={jt.id} type={jt} templates={templates} canEdit={canEdit} />)}
           </ul>
           {canEdit && (
             <form onSubmit={add} className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
@@ -70,30 +73,28 @@ function TypeRow({ type, templates, canEdit }: { type: JobType; templates: Templ
   const { t } = useTranslation()
   const toast = useToast()
   const save = useSaveJobType()
-  const [name, setName] = useState(type.name)
+  const [draft, setDraft] = useState<string | null>(null)   // null = not being edited: follow the saved name
 
   const patch = (p: Partial<JobType>) =>
     save.mutate(
       { id: type.id, ...p },
       {
         onSuccess: () => toast({ tone: 'success', message: t('common.saved') }),
-        onError: (er) => {
-          setName(type.name)
-          toast({ tone: 'error', message: errorMessage(er) })
-        },
+        onError: (er) => toast({ tone: 'error', message: saveError(t, er) }),
+        onSettled: () => 'name' in p && setDraft(null),
       },
     )
 
   function rename() {
-    const next = name.trim()
-    if (!next) return setName(type.name)
-    if (next !== type.name) patch({ name: next })
+    const next = draft?.trim()
+    if (!next || next === type.name) return setDraft(null)
+    patch({ name: next })
   }
 
   return (
     <li className={cn('flex flex-wrap items-center gap-2', !type.is_active && 'opacity-60')}>
-      <Input aria-label={t('jobTypes.name')} className="min-w-40 flex-1" maxLength={MAX_NAME} value={name} disabled={!canEdit}
-        onChange={(e) => setName(e.target.value)} onBlur={rename}
+      <Input aria-label={t('jobTypes.name')} className="min-w-40 flex-1" maxLength={MAX_NAME} value={draft ?? type.name} disabled={!canEdit}
+        onChange={(e) => setDraft(e.target.value)} onBlur={rename}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       <TemplateSelect templates={templates} value={type.template_id ?? ''} disabled={!canEdit || save.isPending}
         onChange={(v) => patch({ template_id: v || null })} />
