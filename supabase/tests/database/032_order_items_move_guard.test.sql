@@ -2,7 +2,7 @@
 -- must not sidestep the admin/manager-only reopen.
 begin;
 \ir ../helpers/auth.sql
-select plan(26);
+select plan(28);
 
 create temp table t_ctx as
 select tests.tenant(tests.user('owner@mv.test'), 'MV') as tenant_m;
@@ -99,10 +99,17 @@ select throws_ok($$ insert into app.sales_order_items (sales_order_id, line_no, 
 select throws_ok($$ delete from app.sales_order_items where id = (select ci from t_i) $$,
                  'P0001', 'order.not_draft', 'no delete from a confirmed PO');
 
--- Deleting a draft PO; a PO that still has lines (cascade) behaves as it always has
+-- Deleting a PO: a draft goes with its lines, a confirmed one stays
 select lives_ok($$ delete from app.sales_orders where id = (select e from t_o) $$, 'an empty draft PO can be deleted');
-select throws_ok($$ delete from app.sales_orders where id = (select d2 from t_o) $$,
-                 'P0001', 'order.not_draft', 'a draft PO with lines: lines are deleted first (unchanged)');
+delete from app.sales_orders where id = (select c2 from t_o);
+reset role;
+select is((select count(*)::int from app.sales_order_items where sales_order_id = (select c2 from t_o)), 1, 'a confirmed PO cannot be deleted and keeps its line');
+-- A throwaway draft with lines
+select tests.login(tests.user('sup@mv.test'));
+insert into app.sales_orders (customer_id, customer_po_no, due_date) select id, 'MV-Z', current_date + 14 from app.customers;
+insert into app.sales_order_items (sales_order_id, line_no, description, qty) select id, 1, 'z', 1 from app.sales_orders where customer_po_no = 'MV-Z';
+select lives_ok($$ delete from app.sales_orders where customer_po_no = 'MV-Z' $$, 'a draft PO goes together with its lines');
+select is((select count(*)::int from app.sales_order_items where description = 'z'), 0, 'and none is left behind');
 
 -- The bypass used by api.* still opens the guard
 reset role;

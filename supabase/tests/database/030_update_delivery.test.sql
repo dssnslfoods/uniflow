@@ -1,7 +1,7 @@
 -- D-27: correct the details of an issued delivery note, never its quantities. D-28: its date.
 begin;
 \ir ../helpers/auth.sql
-select plan(36);
+select plan(44);
 
 create temp table t_ctx as select tests.tenant(tests.user('owner@s.test'), 'S') as tenant_s,
                                   tests.tenant(tests.user('owner@o.test'), 'O') as tenant_o;
@@ -58,6 +58,8 @@ select throws_ok($$ select tests.ship_at('20261-11-30') $$, 'P0001', 'delivery.d
 select throws_ok($$ select tests.ship_at(tests.day(0) - interval '1 second') $$, 'P0001', 'delivery.date_past', 'issuing: yesterday is refused');
 select throws_ok($$ select tests.ship_at('2100-01-01 00:00+07') $$, 'P0001', 'delivery.date_invalid', 'issuing: 2100 is refused on the shop''s calendar');
 select throws_ok($$ select tests.try_ship_at('2099-12-31 23:59:59+07') $$, 'P0001', 'accepted', 'issuing: the last moment of 2099 is fine');
+select throws_ok($$ select api.create_delivery((select id from app.sales_orders), jsonb_build_array(jsonb_build_object('job_id', (select id from t_job), 'qty', 1)), repeat('ก', 201)) $$, 'P0001', 'delivery.text_too_long', 'issuing: the receiver has a limit');
+select throws_ok($$ select api.create_delivery((select id from app.sales_orders), jsonb_build_array(jsonb_build_object('job_id', (select id from t_job), 'qty', 1)), null, repeat('ก', 1001)) $$, 'P0001', 'delivery.text_too_long', 'issuing: so has the note');
 select is((select count(*)::int from app.deliveries), 0, 'issuing: no note is left behind');
 select throws_ok($$ select tests.try_ship_at(tests.day(0)) $$, 'P0001', 'accepted', 'issuing: any time today is fine');
 select throws_ok($$ select tests.try_ship_at(tests.day(5)) $$, 'P0001', 'accepted', 'issuing: so is a later day');
@@ -85,6 +87,15 @@ update app.deliveries set delivered_at = tests.day(-10) + interval '9 hours';
 select tests.login(tests.user('owner@s.test'));
 select lives_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), null, null, 'แก้หมายเหตุ') $$, 'an old note keeps its day while other details change');
 select is((select note from app.deliveries), 'แก้หมายเหตุ', 'and the details are saved');
+select throws_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at - interval '1 hour' from app.deliveries), null, null, null) $$, 'P0001', 'delivery.date_past', 'not even to another time of that day');
+select throws_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), repeat('ก', 201), null, null) $$, 'P0001', 'delivery.text_too_long', 'the receiver has a limit');
+select throws_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), null, repeat('ก', 1001), null) $$, 'P0001', 'delivery.text_too_long', 'so has the address');
+select throws_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), null, null, repeat('ก', 1001)) $$, 'P0001', 'delivery.text_too_long', 'and the note');
+select lives_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), repeat('ก', 200), repeat('ก', 1000), repeat('ก', 1000)) $$, 'up to the limit is fine');
+reset role;
+update app.deliveries set address = repeat('ย', 1500);
+select tests.login(tests.user('owner@s.test'));
+select lives_ok($$ select api.update_delivery((select id from t_dlv), (select delivered_at from app.deliveries), null, repeat('ย', 1500), 'ใหม่') $$, 'a long address from the PO may stay');
 select throws_ok($$ select api.update_delivery((select id from t_dlv), tests.day(-9), null, null, null) $$, 'P0001', 'delivery.date_past', 'but cannot move to another past day');
 select throws_ok($$ select api.update_delivery((select id from t_dlv), null, null, null, null) $$, 'P0001', 'delivery.date_required', 'a date is required');
 select throws_ok($$ select api.update_delivery((select id from t_dlv), 'infinity', null, null, null) $$, 'P0001', 'delivery.date_invalid', 'an infinite date is refused');
