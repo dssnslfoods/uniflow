@@ -21,6 +21,7 @@ import {
   runMinutes,
   useBoard,
   useCompleteStep,
+  useCountsForDelivery,
   useEndDowntime,
   useFloorSpec,
   useOpenDowntimes,
@@ -318,17 +319,23 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
+// Machine work records good and waste. Hand work records no quantity (the plan is taken as done),
+// except on the last stage, where the good quantity limits what can be delivered (D-24).
 function CompleteSheet({ step, onClose }: { step: BoardStep; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
   const complete = useCompleteStep()
   const [good, setGood] = useState(String(Number(step.planned_qty)))
   const [waste, setWaste] = useState('0')
+  const onMachine = !!step.machine_id
+  const last = useCountsForDelivery(step.id, step.job_id, !onMachine)
+  // If the flow cannot be read, ask rather than assume.
+  const askGood = onMachine || last.isError || last.data === true
   const [reason, setReason] = useState('')
 
   function submit() {
     complete.mutate(
-      { p_step: step.id, p_good: Number(good || 0), p_waste: Number(waste || 0), p_reason: reason || null },
+      { p_step: step.id, p_good: askGood ? Number(good || 0) : Number(step.planned_qty), p_waste: onMachine ? Number(waste || 0) : 0, p_reason: reason || null },
       {
         onSuccess: (r) => {
           toast({ tone: 'success', message: r.job_done ? t('floor.jobDone') : t('floor.completed') })
@@ -344,21 +351,23 @@ function CompleteSheet({ step, onClose }: { step: BoardStep; onClose: () => void
   const field = 'tabular h-16 w-full rounded-xl border border-border bg-surface px-4 text-right text-3xl font-semibold focus:outline-none focus:ring-2 focus:ring-brand/40'
   return (
     <Sheet title={t('floor.complete')} onClose={onClose}>
-      <div className="grid grid-cols-2 gap-3">
+      {askGood && <div className={cn('mb-3 grid gap-3', onMachine && 'grid-cols-2')}>
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-status-done">{t('floor.goodQty')}</span>
           <input className={field} type="number" inputMode="numeric" min={0} value={good} onChange={(e) => setGood(e.target.value)} autoFocus />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-status-risk">{t('floor.wasteQty')}</span>
-          <input className={field} type="number" inputMode="numeric" min={0} value={waste} onChange={(e) => setWaste(e.target.value)} />
-        </label>
-      </div>
-      <label className="mt-3 flex flex-col gap-1">
-        <span className="text-sm text-muted">{t('floor.reason')}</span>
+        {onMachine && (
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-status-risk">{t('floor.wasteQty')}</span>
+            <input className={field} type="number" inputMode="numeric" min={0} value={waste} onChange={(e) => setWaste(e.target.value)} />
+          </label>
+        )}
+      </div>}
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-muted">{t(onMachine ? 'floor.reason' : 'floor.note')}</span>
         <input className="h-12 rounded-xl border border-border bg-surface px-4 text-base" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
-      <Button size="lg" className="mt-4 h-16 w-full text-lg" loading={complete.isPending} onClick={submit} disabled={good === ''}>
+      <Button size="lg" className="mt-4 h-16 w-full text-lg" loading={complete.isPending} onClick={submit} disabled={askGood ? good === '' : last.data === undefined}>
         <CheckCircle2 className="size-6" aria-hidden />
         {t('floor.confirmComplete')}
       </Button>

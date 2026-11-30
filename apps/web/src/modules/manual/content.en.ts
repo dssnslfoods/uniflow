@@ -224,7 +224,7 @@ export const contentEn: ManualText = {
           'Open [[nav.floor]] and pick your machine at the top. The device remembers it. Work without a machine is under [[floor.noMachine]].',
           'Work through [[floor.next]] in order. Press [[floor.start]] when the work really starts.',
           'For a short stop, such as lunch or waiting for material, press [[floor.pause]], then [[floor.resume]] when you are back.',
-          'When finished, press [[floor.complete]], enter [[floor.goodQty]], [[floor.wasteQty]] and the cause of any waste, then press [[floor.confirmComplete]].',
+          'When finished, press [[floor.complete]], then [[floor.confirmComplete]]. For machine work enter [[floor.goodQty]], [[floor.wasteQty]] and the cause of any waste. Work without a machine needs no quantity, except on the last step of the job: enter [[floor.goodQty]] there, because it limits what can be delivered.',
           'The next step opens automatically. When all steps are done the job becomes [[jobStatus.ready_to_deliver]].',
         ],
       },

@@ -422,6 +422,34 @@ export const useStartDowntime = () =>
   usePlanCommand<{ p_machine: string; p_reason: DowntimeReason; p_expected_minutes?: number | null; p_note?: string | null }>('start_downtime')
 export const useEndDowntime = () => usePlanCommand<{ p_machine: string }>('end_downtime')
 
+export type FlowStep = { id: string; seq: number; status: StepStatus; is_rework: boolean; rework_of_step_id: string | null }
+
+// Does this step's good quantity decide what the job can deliver? True for the last stage and for
+// rework of it, however deep. Mirrors app.job_good_qty (D-24).
+export function countsForDelivery(steps: FlowStep[], stepId: string) {
+  const byId = new Map(steps.map((s) => [s.id, s]))
+  let root = byId.get(stepId)
+  while (root?.is_rework && root.rework_of_step_id) root = byId.get(root.rework_of_step_id)
+  if (!root) return true
+  const lastSeq = Math.max(...steps.filter((s) => !s.is_rework && s.status !== 'skipped').map((s) => s.seq))
+  return root.seq === lastSeq
+}
+
+// Read fresh each time: the flow can change while the operator works.
+export function useCountsForDelivery(stepId: string, jobId: string, enabled: boolean) {
+  const key = useTenantKey('counts-for-delivery', stepId)
+  return useQuery({
+    queryKey: key,
+    enabled,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await db().from('job_steps').select('id, seq, status, is_rework, rework_of_step_id').eq('job_id', jobId)
+      if (error) throw error
+      return countsForDelivery(data as FlowStep[], stepId)
+    },
+  })
+}
+
 export const useCompleteStep = () =>
   usePlanCommand<{ p_step: string; p_good: number; p_waste: number; p_reason?: string | null }, CompleteResult>('complete_step')
 

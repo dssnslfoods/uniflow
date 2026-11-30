@@ -224,7 +224,7 @@ export const contentTh: ManualText = {
           'เปิด [[nav.floor]] แล้วเลือกเครื่องของคุณด้านบน ระบบจำเครื่องไว้ในอุปกรณ์นั้น งานที่ไม่ใช้เครื่องอยู่ที่ [[floor.noMachine]]',
           'ทำงานตามลำดับใน [[floor.next]] กด [[floor.start]] เมื่อเริ่มงานจริง',
           'ถ้าหยุดชั่วคราว เช่น พักเที่ยงหรือรอของ กด [[floor.pause]] และกด [[floor.resume]] เมื่อกลับมา',
-          'งานเสร็จกด [[floor.complete]] ใส่ [[floor.goodQty]] [[floor.wasteQty]] และสาเหตุถ้ามีของเสีย แล้วกด [[floor.confirmComplete]]',
+          'งานเสร็จกด [[floor.complete]] แล้วกด [[floor.confirmComplete]] งานที่ใช้เครื่องให้ใส่ [[floor.goodQty]] [[floor.wasteQty]] และสาเหตุถ้ามีของเสีย งานที่ไม่ใช้เครื่องไม่ต้องใส่จำนวน ยกเว้นขั้นตอนสุดท้ายของ Job ให้ใส่ [[floor.goodQty]] เพราะใช้กำหนดจำนวนที่ส่งได้',
           'ระบบเปิดขั้นตอนถัดไปให้เอง และเมื่อทุกขั้นตอนเสร็จ Job จะเป็น [[jobStatus.ready_to_deliver]]',
         ],
       },
