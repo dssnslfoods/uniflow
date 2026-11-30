@@ -35,4 +35,8 @@ for t in "$ROOT"/supabase/tests/database/*.test.sql; do
   echo "         $((total - bad))/$total passed"
   [ "$bad" -eq 0 ] || failed=1
 done
+# Needs several sessions and commits data, so it goes last.
+echo "test     order_confirm_race.sh"
+out="$(bash "$ROOT/supabase/tests/local/order_confirm_race.sh" "${PSQL[@]}" -d "$DB" 2>&1)" || { failed=1; echo "$out"; }
+echo "         $(echo "$out" | grep -cE '^ok ' || true)/$(echo "$out" | grep -cE '^(ok|not ok) ' || true) passed"
 exit $failed
