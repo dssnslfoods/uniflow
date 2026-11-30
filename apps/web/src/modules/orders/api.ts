@@ -17,6 +17,7 @@ export type OrderItem = {
   unit_price: number
   due_date: string | null
   note: string | null
+  job_type_id: string | null
 }
 
 export type OrderHeader = {
@@ -83,7 +84,7 @@ export function useOrder(id: string | null) {
         .from('sales_orders')
         .select(
           'id, doc_no, status, customer_id, customer_po_no, po_date, due_date, delivery_info, note, confirmed_at, ' +
-            'items:sales_order_items(id, line_no, description, spec, qty, uom, due_date, note)',
+            'items:sales_order_items(id, line_no, description, spec, qty, uom, due_date, note, job_type_id)',
         )
         .eq('id', id!)
         .order('line_no', { referencedTable: 'sales_order_items' })

@@ -45,6 +45,7 @@ const blankLine = (): Line => ({
   unit_price: 0,
   due_date: null,
   note: null,
+  job_type_id: null,
 })
 
 // Saved POs without po_file_name (before it was stored): show the last part of the storage path.

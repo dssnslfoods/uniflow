@@ -112,7 +112,7 @@ export const contentEn: ManualText = {
           'Go to [[nav.orders]] and press [[orders.add]].',
           'Attach the PO file in [[orders.file]] (PDF / JPG / PNG, up to 20 MB), or drop it anywhere on the page, as the reference copy. Click the file name to view the PO beside the form while you type.',
           'Pick the customer and enter [[orders.poNo]], [[orders.poDate]] and [[orders.dueDate]].',
-          'Fill in the lines: description, size, paper, colors, finishing, quantity, unit and price. Press [[orders.addLine]] for another line.',
+          'Fill in the lines: description, size, paper, colors, finishing, quantity, unit and price, and the [[orders.jobType]] if your shop uses them. Press [[orders.addLine]] for another line.',
           'Press [[orders.saveDraft]] if it is not complete yet. Once checked, press [[orders.confirm]].',
           'Press [[plan.open]] to move to the next stage.',
         ],
@@ -129,7 +129,7 @@ export const contentEn: ManualText = {
       {
         steps: [
           'Open a confirmed PO and press [[plan.open]].',
-          'Press [[plan.newJob]], name the job, choose a [[plan.template]], and tick the PO lines this job produces with their quantities.',
+          'Press [[plan.newJob]], name the job, choose a [[plan.template]], and tick the PO lines this job produces with their quantities. If the lines have a [[orders.jobType]], a template is suggested; you can change it.',
           'On the job card, check the steps, pick a machine for each, and enter [[plan.nUp]] and [[plan.passes]]. Time estimates are calculated for you.',
           'If you use inventory: add items under [[inventory.bom]], press [[inventory.calcSheets]] to work out paper, then [[inventory.saveBom]].',
           'Press [[plan.saveJob]].',
@@ -421,7 +421,11 @@ export const contentEn: ManualText = {
           'Pick processes below to add them one by one in production order.',
           'Set a [[templates.defaultMachine]] if a step normally uses one machine.',
           'Tick [[templates.parallel]] where work can run side by side, then save.',
+          'Under [[jobTypes.title]] below, add job types and link each to a template. Picking the type on a PO suggests that template when creating a job.',
         ],
+      },
+      {
+        p: 'A template is a starting point: add, remove, reorder steps or change machines on the job and the template stays the same. Later template changes do not affect existing jobs.',
       },
     ],
   },

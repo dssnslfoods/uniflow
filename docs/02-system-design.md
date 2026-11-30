@@ -89,7 +89,7 @@ uniflow/
 | Module | ความรับผิดชอบ | ตารางหลัก | Phase |
 |---|---|---|---|
 | **platform** | tenant, plan + limits (D-11), membership, settings, feature flags, doc numbering | tenants, plans, memberships, doc_sequences | 1 |
-| **masters** | ลูกค้า, เครื่อง, Process, Template, Vendor, Material, ปฏิทิน | customers, machines, processes, machine_processes, workflow_templates(+_steps), vendors, vendor_services, materials, calendars | 1 |
+| **masters** | ลูกค้า, เครื่อง, Process, Template, Vendor, Material, ปฏิทิน | customers, machines, processes, machine_processes, workflow_templates(+_steps), job_types, vendors, vendor_services, materials, calendars | 1 |
 | **orders** | รับ PO ลูกค้า → Sales Order (แนบไฟล์ PO, รายการ/สเปค/ราคา/Due date) | sales_orders(+_items) | 1 |
 | **production** | Job, Workflow, Approval, Step execution | jobs, job_steps, approvals, production_logs, job_activity_logs | 1 |
 | **scheduling** | คิว, ตารางเวลา, Load, Downtime | (job_steps), machine_downtimes, machine_capacity_days | 1 |
@@ -204,7 +204,7 @@ erDiagram
 | `jobs` | + `sales_order_id`, `proof_required`, `released_at`, `is_at_risk`, `planned_finish_at`, `version` (optimistic lock) | G-01, G-03, G-22 |
 | `job_steps` | + `seq` = ระดับ (Step ที่ seq เท่ากันทำขนานได้ — D-07), `n_up`, `passes` (ระดับ Step — D-02), `input_qty`, `is_rework`, `rework_of_step_id`, `workflow_version` | G-06, G-07, G-10, G-04 |
 | `sales_orders` | ตัด `quotation_id`; + `customer_po_no` (unique ต่อ customer), `po_date`, `po_file_path`, `status (draft/confirmed/in_progress/delivered/closed/cancelled)` | D-09 |
-| ★ `sales_order_items` | กรอกจาก PO: `line_no, description, spec jsonb (ขนาด/กระดาษ/สี/finishing), qty, uom, unit_price, due_date` | G-22, D-09 |
+| ★ `sales_order_items` | กรอกจาก PO: `line_no, description, spec jsonb (ขนาด/กระดาษ/สี/finishing), qty, uom, unit_price, due_date, job_type_id` (ประเภทงาน → Template ที่เสนอ) | G-22, D-09, D-29 |
 | ★ `job_order_items` | `job_id, sales_order_item_id, qty` — M:N: 1 รายการแตกได้หลาย Job และ 1 Job รวมได้หลายรายการ (gang run) | D-14 |
 | ★ `stock_reservations`, ★ `stock_balances` | แยกการจองออกจาก movement; ทุกตาราง stock มี `warehouse_id` (default คลังหลักคลังเดียว) เพื่อขยายภายหลัง | G-13, D-08 |
 | `delivery_items` | + `job_id`, `qty` | G-21 |

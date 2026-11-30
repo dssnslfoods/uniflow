@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
+import { Input, Select } from '@/shared/ui/input'
+import { useJobTypes } from '../masters/templates/api'
 import type { OrderItem } from './api'
 import { formatMoney } from './format'
 
@@ -34,6 +35,9 @@ const COLS = 'grid grid-cols-[32px_minmax(160px,1fr)_96px_72px_112px_148px_120px
 export function OrderLines({ lines, total, editable, onChange, onSpec, onRemove, onAdd, focusKey }: Props) {
   const { t } = useTranslation()
   const root = useRef<HTMLElement>(null)
+  const types = useJobTypes().data ?? []
+  // Shops that do not use job types keep the plain layout.
+  const withType = types.some((x) => x.is_active) || lines.some((l) => l.job_type_id)
 
   useEffect(() => {
     if (!focusKey) return
@@ -56,6 +60,14 @@ export function OrderLines({ lines, total, editable, onChange, onSpec, onRemove,
     ) : (
       <span />
     )
+
+  const typeSelect = (l: Line, className: string) => (
+    <Select aria-label={t('orders.jobType')} className={cn('h-8 text-[13px]', className)} value={l.job_type_id ?? ''} disabled={!editable}
+      onChange={(e) => onChange(l.key, { job_type_id: e.target.value || null })}>
+      <option value="">{t('orders.jobType')}</option>
+      {types.filter((x) => x.is_active || x.id === l.job_type_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+    </Select>
+  )
 
   const num = (l: Line, k: 'qty' | 'unit_price', label: string) => (
     <Input
@@ -94,7 +106,8 @@ export function OrderLines({ lines, total, editable, onChange, onSpec, onRemove,
         </div>
         <div className={cn(COLS, 'border-b border-border pb-2 text-xs text-muted')} aria-hidden>
           <span />
-          <span className="col-[2/7] grid grid-cols-4 gap-2">
+          <span className={cn('col-[2/7] grid gap-2', withType ? 'grid-cols-5' : 'grid-cols-4')}>
+            {withType && <span>{t('orders.jobType')}</span>}
             {SPEC.map((k) => <span key={k}>{t(`orders.${k}`)}</span>)}
           </span>
         </div>
@@ -128,7 +141,8 @@ export function OrderLines({ lines, total, editable, onChange, onSpec, onRemove,
               </div>
               <div className={cn(COLS, 'mt-1.5')}>
                 <span />
-                <div className="col-[2/7] grid grid-cols-4 gap-2">
+                <div className={cn('col-[2/7] grid gap-2', withType ? 'grid-cols-5' : 'grid-cols-4')}>
+                  {withType && typeSelect(l, '')}
                   {SPEC.map((k) => (
                     <Input key={k} aria-label={t(`orders.${k}`)} className="h-8 text-[13px]"
                       value={l.spec[k] ?? ''} disabled={!editable} onChange={(e) => onSpec(l.key, k, e.target.value)} />
@@ -154,7 +168,8 @@ export function OrderLines({ lines, total, editable, onChange, onSpec, onRemove,
               disabled={!editable}
               onChange={(e) => onChange(l.key, { description: e.target.value })}
             />
-            <div className="grid grid-cols-2 gap-2 @min-[640px]:col-span-11 @min-[640px]:col-start-2 @min-[640px]:grid-cols-4">
+            <div className={cn('grid grid-cols-2 gap-2 @min-[640px]:col-span-11 @min-[640px]:col-start-2', withType ? '@min-[640px]:grid-cols-5' : '@min-[640px]:grid-cols-4')}>
+              {withType && typeSelect(l, 'col-span-2 @min-[640px]:col-span-1')}
               {SPEC.map((k) => (
                 <Input key={k} aria-label={t(`orders.${k}`)} placeholder={t(`orders.${k}`)} className="h-8 text-[13px]"
                   value={l.spec[k] ?? ''} disabled={!editable} onChange={(e) => onSpec(l.key, k, e.target.value)} />

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { db } from '@/lib/supabase'
-import { useList, useTenantKey } from '@/shared/data'
+import { useList, useSaveRow, useTenantKey } from '@/shared/data'
 
 export type Template = { id: string; name: string; description: string | null; is_active: boolean }
 
@@ -14,6 +14,21 @@ export type TemplateStep = {
 
 export const useTemplates = () =>
   useList<Template>('workflow_templates', 'id, name, description, is_active', { order: ['name'], activeOnly: false })
+
+export type JobType = { id: string; name: string; template_id: string | null; is_active: boolean }
+
+export const useJobTypes = () =>
+  useList<JobType>('job_types', 'id, name, template_id, is_active', { order: ['name'], activeOnly: false })
+
+export const useSaveJobType = () => useSaveRow<Partial<JobType>>('job_types')
+
+// The template to offer for these PO lines' types (null = line without one): only when every line
+// leads to the same usable template (D-29). Mixed or missing types offer nothing.
+export function suggestTemplate(typeIds: (string | null)[], types: JobType[], templates: Template[]): Template | null {
+  if (!typeIds.length) return null
+  const offered = typeIds.map((id) => types.find((x) => x.id === id)?.template_id ?? null)
+  return offered.every((x) => x === offered[0]) ? templates.find((x) => x.id === offered[0] && x.is_active) ?? null : null
+}
 
 export function useTemplateSteps(templateId: string | null) {
   const key = useTenantKey('workflow_template_steps', templateId)

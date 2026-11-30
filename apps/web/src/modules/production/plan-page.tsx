@@ -14,8 +14,8 @@ import { useToast } from '@/shared/ui/toast'
 import { useMachineProcesses, useMachines, type Machine } from '../masters/machines/api'
 import { useProcesses, type Process } from '../masters/processes/api'
 import { stepTypeStyle } from '../masters/processes/step-type'
-import { useTemplates } from '../masters/templates/api'
-import { useOrder } from '../orders/api'
+import { suggestTemplate, useJobTypes, useTemplates } from '../masters/templates/api'
+import { useOrder, type OrderItem } from '../orders/api'
 import { formatDate } from '../orders/format'
 import { SoStatusPill } from '../orders/so-status'
 import { useVendors } from '../settings/api'
@@ -204,7 +204,7 @@ export function PlanPage({ orderId }: { orderId: string }) {
         </div>
       )}
 
-      {creating && <NewJobDrawer orderId={orderId} lines={lines} onClose={() => setCreating(false)} />}
+      {creating && <NewJobDrawer orderId={orderId} lines={lines} items={so.items} onClose={() => setCreating(false)} />}
     </div>
   )
 }
@@ -244,17 +244,25 @@ function LinesPanel({ lines, covered }: { lines: Coverage[]; covered: boolean })
   )
 }
 
-function NewJobDrawer({ orderId, lines, onClose }: { orderId: string; lines: Coverage[]; onClose: () => void }) {
+function NewJobDrawer({ orderId, lines, items, onClose }: { orderId: string; lines: Coverage[]; items: OrderItem[]; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
   const templates = useTemplates()
   const create = useCreateJob()
   const open = lines.filter((l) => Number(l.remaining_qty) > 0)
   const [title, setTitle] = useState(open.length === 1 ? open[0].description : '')
-  const [templateId, setTemplateId] = useState('')
+  const [chosen, setChosen] = useState<string | null>(null)   // null = follow the suggestion
   const [picked, setPicked] = useState<Record<string, number>>(() =>
     open.length === 1 ? { [open[0].sales_order_item_id]: Number(open[0].remaining_qty) } : {},
   )
+
+  const types = useJobTypes()
+  const suggested = suggestTemplate(
+    Object.keys(picked).map((id) => items.find((i) => i.id === id)?.job_type_id ?? null),
+    types.data ?? [],
+    templates.data ?? [],
+  )
+  const templateId = chosen ?? suggested?.id ?? ''
 
   function toggle(l: Coverage, on: boolean) {
     setPicked((p) => {
@@ -292,7 +300,7 @@ function NewJobDrawer({ orderId, lines, onClose }: { orderId: string; lines: Cov
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button type="submit" form="new-job" loading={create.isPending} disabled={!title.trim() || Object.keys(picked).length === 0}>
+          <Button type="submit" form="new-job" loading={create.isPending} disabled={!title.trim() || Object.keys(picked).length === 0 || types.isLoading || templates.isLoading}>
             {t('plan.newJob')}
           </Button>
         </>
@@ -302,9 +310,9 @@ function NewJobDrawer({ orderId, lines, onClose }: { orderId: string; lines: Cov
         <Field label={t('plan.jobTitle')}>
           {(id) => <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />}
         </Field>
-        <Field label={t('plan.template')}>
+        <Field label={t('plan.template')} hint={t(suggested && templateId === suggested.id ? 'plan.templateSuggested' : 'plan.templateHint')}>
           {(id) => (
-            <Select id={id} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+            <Select id={id} value={templateId} onChange={(e) => setChosen(e.target.value)}>
               <option value="">{t('plan.noTemplate')}</option>
               {(templates.data ?? []).filter((x) => x.is_active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </Select>

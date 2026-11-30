@@ -11,6 +11,7 @@ import { useToast } from '@/shared/ui/toast'
 import { useMachineProcesses, useMachines } from '../machines/api'
 import { useProcesses } from '../processes/api'
 import { stepTypeStyle } from '../processes/step-type'
+import { JobTypesPanel } from './job-types-panel'
 import { useSaveTemplate, useTemplateSteps, useTemplates, type Template } from './api'
 
 // Editor rows keep a "parallel with previous" flag; seq (stage) is derived on save (D-07).
@@ -103,6 +104,7 @@ export function TemplatesPage() {
           )}
         </div>
       )}
+      {templates.data && <JobTypesPanel templates={list} canEdit={canEdit} />}
     </div>
   )
 }
