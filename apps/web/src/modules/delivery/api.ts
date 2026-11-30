@@ -81,3 +81,10 @@ export const useCreateDelivery = () =>
     { p_sales_order: string; p_items: { job_id: string; qty: number }[]; p_receiver: string | null; p_note: string | null; p_delivered_at: string | null },
     string
   >('create_delivery')
+
+// Details only: quantities stay as issued (D-27).
+export const useUpdateDelivery = () =>
+  usePlanCommand<
+    { p_delivery: string; p_delivered_at: string; p_receiver: string | null; p_address: string | null; p_note: string | null },
+    null
+  >('update_delivery')

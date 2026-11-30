@@ -1,11 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { PackageCheck, Printer, Truck } from 'lucide-react'
+import { PackageCheck, Pencil, Printer, Truck } from 'lucide-react'
 import { useAuth } from '@/app/auth'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
-import { localDate } from '@/shared/locale'
+import { localDate, toLocalDate } from '@/shared/locale'
 import { Button } from '@/shared/ui/button'
 import { Drawer } from '@/shared/ui/drawer'
 import { Field, Input, Textarea } from '@/shared/ui/input'
@@ -13,7 +13,7 @@ import { EmptyState, ErrorNote, ListSkeleton, PageHeader } from '@/shared/ui/pag
 import { useToast } from '@/shared/ui/toast'
 import { formatDate } from '../orders/format'
 import { useTenant } from '../settings/api'
-import { useCloseJobShort, useCreateDelivery, useDeliverableJobs, useDeliveries, useDelivery, type DeliverableJob } from './api'
+import { useCloseJobShort, useCreateDelivery, useDeliverableJobs, useDeliveries, useDelivery, useUpdateDelivery, type DeliverableJob, type Delivery } from './api'
 import { JobLink } from '../production/job-link'
 
 const delivered = (j: DeliverableJob) => j.delivered.reduce((s, d) => s + Number(d.qty), 0)
@@ -27,6 +27,7 @@ export function DeliveryPage() {
   const ready = useDeliverableJobs()
   const history = useDeliveries()
   const [creating, setCreating] = useState<DeliverableJob[] | null>(null)
+  const [editing, setEditing] = useState<Delivery | null>(null)
   const canAct = hasRole('admin', 'manager', 'supervisor')
   const canClose = hasRole('admin', 'manager')
   const toast = useToast()
@@ -111,15 +112,23 @@ export function DeliveryPage() {
               <span className="font-medium">{d.doc_no}</span>
               <span className="text-muted">{d.order.doc_no} · {d.order.customer?.name}</span>
               <span className="text-xs text-muted">{formatDate(d.delivered_at)}{d.receiver_name ? ` · ${d.receiver_name}` : ''}</span>
-              <Link to="/deliveries/$deliveryId" params={{ deliveryId: d.id }} className="ml-auto inline-flex items-center gap-1 text-xs text-brand hover:underline">
-                <Printer className="size-3.5" aria-hidden />{t('delivery.print')}
-              </Link>
+              <span className="ml-auto flex items-center gap-4">
+                {canAct && (
+                  <button type="button" onClick={() => setEditing(d)} className="inline-flex items-center gap-1 py-1 text-xs text-brand hover:underline pointer-coarse:py-2.5">
+                    <Pencil className="size-3.5" aria-hidden />{t('common.edit')}
+                  </button>
+                )}
+                <Link to="/deliveries/$deliveryId" params={{ deliveryId: d.id }} className="inline-flex items-center gap-1 py-1 text-xs text-brand hover:underline pointer-coarse:py-2.5">
+                  <Printer className="size-3.5" aria-hidden />{t('delivery.print')}
+                </Link>
+              </span>
             </li>
           ))}
         </ul>
       )}
 
       {creating && <CreateDrawer jobs={creating} onClose={() => setCreating(null)} />}
+      {editing && <EditDrawer delivery={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }
@@ -175,6 +184,62 @@ function CreateDrawer({ jobs, onClose }: { jobs: DeliverableJob[]; onClose: () =
           <Field label={t('delivery.date')}>{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}</Field>
         </div>
         <Field label={t('delivery.note')}>{(id) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      </form>
+    </Drawer>
+  )
+}
+
+// Correct an issued note (D-27). Quantities are shown, not edited.
+function EditDrawer({ delivery, onClose }: { delivery: Delivery; onClose: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const update = useUpdateDelivery()
+  const sentAt = new Date(delivery.delivered_at)
+  const [date, setDate] = useState(toLocalDate(sentAt))
+  const [receiver, setReceiver] = useState(delivery.receiver_name ?? '')
+  const [address, setAddress] = useState(delivery.address ?? '')
+  const [note, setNote] = useState(delivery.note ?? '')
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    update.mutate(
+      {
+        p_delivery: delivery.id,
+        // Only the day is edited; the time of day stays.
+        p_delivered_at: date === toLocalDate(sentAt) ? delivery.delivered_at : new Date(`${date}T${sentAt.toTimeString().slice(0, 8)}`).toISOString(),
+        p_receiver: receiver || null,
+        p_address: address || null,
+        p_note: note || null,
+      },
+      {
+        onSuccess: () => {
+          toast({ tone: 'success', message: t('delivery.updated') })
+          onClose()
+        },
+        onError: (er) => toast({ tone: 'error', message: errorMessage(er) }),
+      },
+    )
+  }
+
+  return (
+    <Drawer open title={`${t('delivery.edit')} · ${delivery.doc_no}`} onClose={onClose}
+      footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" form="dlv-edit" loading={update.isPending}>{t('common.save')}</Button></>}>
+      <form id="dlv-edit" onSubmit={submit} className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-2">
+          {delivery.items.map((it) => (
+            <li key={it.job.job_no} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">{it.job.job_no} {it.job.title}</span>
+              <span className="tabular shrink-0">{Number(it.qty).toLocaleString()} {it.job.uom}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label={t('delivery.receiver')}>{(id) => <Input id={id} value={receiver} onChange={(e) => setReceiver(e.target.value)} />}</Field>
+          <Field label={t('delivery.date')}>{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}</Field>
+        </div>
+        <Field label={t('delivery.address')}>{(id) => <Textarea id={id} rows={3} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
+        <Field label={t('delivery.note')}>{(id) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+        <p className="text-xs text-muted">{t('delivery.editHint')}</p>
       </form>
     </Drawer>
   )
