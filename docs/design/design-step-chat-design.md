@@ -331,3 +331,20 @@ setup แบบ `019_job_images` (tenant I: owner, supervisor, staff ×2, execut
 - **Q2:** ผู้รับ = ผู้เคยโพสต์ ∪ `assignee_id` ∪ operator ปัจจุบันของเครื่อง; **ถ้าเซตนี้ (หลังตัดผู้ส่ง) ว่าง → แจ้ง supervisor ที่ active ทุกคนของ tenant เป็นผู้รับสำรอง** (ไม่รวมผู้ส่ง)
 - **Q3:** รับได้ — เปิดเฉพาะ job ที่ released, cascade ตาม step
 - **Q4:** jpg/png/webp/pdf, 20 MB/ไฟล์, 5 ไฟล์/ข้อความ
+
+## 13. แก้ security finding M1 — ไฟล์ของข้อความที่ถูกลบ (2026-12-10)
+
+**ปัญหา:** signed URL ของ Storage คือ token ของ bucket + path และ Storage เสิร์ฟโดยไม่ผ่าน RLS เดิม `api.delete_step_message` แค่ตั้ง `deleted_at` ไฟล์ยังอยู่ path เดิม URL ที่ออกไว้ก่อนลบจึงยังเปิดได้จนหมดอายุ (ผู้ใช้สร้าง URL อายุยาวเองได้ตอนข้อความยังไม่ถูกลบ)
+
+**คำตอบเจ้าของโครงการ (2026-12-10):** D1 ย้ายไป `quarantine/` (ไม่ลบทิ้ง) · D2 เก็บใน quarantine ถาวร ไม่ purge · D3 sweep อัตโนมัติทุกชั่วโมงด้วย pg_cron + pg_net · D4 ระยะผ่อนไฟล์ที่อัปโหลดแต่ไม่ได้แนบ = 24 ชม. (ค่าเริ่มต้นทางเทคนิค เปลี่ยนได้)
+
+**แบบ:**
+- ลบข้อความผ่าน Edge Function `delete-step-message` — ใช้ JWT ผู้เรียกรัน `api.delete_step_message` (สิทธิ์: ผู้เขียน หรือ admin/manager ร้านเดียวกัน, soft delete เหมือนเดิม) แล้วใช้ service role ย้าย object ไป `quarantine/<path เดิม>` ด้วย Storage API และบันทึก `file_path` ใหม่ → path เดิมตอบ 404 ทันที
+- `quarantine/` อยู่นอกโฟลเดอร์ tenant ทุก policy ของ `step-chat-files` (อ่าน/อัปโหลด/ลบ) จึงไม่ให้ผู้ใช้แตะ; `app.step_chat_upload_ok` ไม่รับ path เดิมของไฟล์ที่ถูก quarantine แล้ว
+- migration `20261210000002_step_chat_quarantine.sql` (service_role เท่านั้น): `api.step_chat_files_to_quarantine`, `api.step_chat_mark_quarantined`, `api.step_chat_orphans`; `app.step_chat_sweep_kick` + cron `uniflow-step-chat-sweep` (นาทีที่ 7 ทุกชั่วโมง)
+- Edge Function `step-chat-sweep` (ไม่ตรวจ JWT, ต้องมี header `x-sweep-secret` = `STEP_CHAT_SWEEP_SECRET`): ย้ายไฟล์ที่ค้าง (ย้ายไม่สำเร็จ, ข้อความที่ลบก่อนแก้ M1) และลบ object กำพร้าผ่าน Storage API:
+  - อัปโหลดแล้วไม่ได้แนบ เกิน 24 ชม.
+  - ไฟล์ของ step/job/ร้านที่ถูกลบ (แถวหายไปตาม cascade) — ลบทันทีไม่มีระยะผ่อน
+  - object ใน `quarantine/` ที่ไม่มีแถวใดอ้างถึง (ทั้ง path ใหม่และ path เดิม)
+- ไม่แก้ `storage.objects` ด้วย SQL ตรง — Storage API เป็นเจ้าของ object
+- ตั้งค่าครั้งเดียวบน hosted (เจ้าของทำ): เปิด pg_net, Vault secrets `project_url` และ `step_chat_sweep_secret`, function secret `STEP_CHAT_SWEEP_SECRET` — ก่อนตั้งค่า cron ทำงานแต่ไม่ทำอะไร

@@ -1153,6 +1153,7 @@ const th = {
       job_not_released: 'แชทเปิดเมื่อแผนได้รับอนุมัติ',
       job_closed: 'งานปิดแล้ว ส่งข้อความไม่ได้',
       rate_limited: 'ส่งข้อความถี่เกินไป รอสักครู่แล้วลองใหม่',
+      delete_failed: 'ลบข้อความไม่สำเร็จ ลองใหม่อีกครั้ง',
     },
     job: {
       order_not_confirmed: 'ต้องยืนยัน PO ก่อนวางแผนผลิต',
@@ -2403,6 +2404,7 @@ const en: typeof th = {
       job_not_released: 'Chat opens once the plan is approved',
       job_closed: 'This job is closed — messages can no longer be sent',
       rate_limited: 'Too many messages — please wait a moment and try again',
+      delete_failed: 'Could not delete the message — please try again',
     },
     job: {
       order_not_confirmed: 'Confirm the PO before planning',

@@ -3,7 +3,7 @@
 -- read-only once the job is closed, tenant isolation for the API and Storage.
 begin;
 \ir ../helpers/auth.sql
-select plan(127);
+select plan(158);
 
 create temp table t_ctx as
 select tests.tenant(tests.user('owner@i.test'), 'I') as tenant_i,
@@ -397,6 +397,80 @@ select tests.login(tests.user('staff2@i.test'));
 select lives_ok($$ select api.add_step_message((select d2 from t_s), 'อีก') $$, 'a minute later it works again');
 reset role;
 
+-- 14. Quarantine after delete (security review M1) ---------------------------------------
+-- The Edge Function moves files with the Storage API as the service role; here the move is
+-- simulated by renaming the object row (shim only).
+select tests.login(tests.user('staff@i.test'));
+select throws_ok($$ select * from api.step_chat_files_to_quarantine() $$, '42501', null, 'members cannot list files to quarantine');
+select throws_ok($$ select api.step_chat_mark_quarantined(gen_random_uuid(), 'quarantine/x') $$, '42501', null, 'nor record a move');
+select throws_ok($$ select * from api.step_chat_orphans() $$, '42501', null, 'nor list orphans');
+reset role;
+select tests.login(tests.user('mgr@i.test'));
+select throws_ok($$ select * from api.step_chat_files_to_quarantine() $$, '42501', null, 'not even a manager');
+reset role;
+create temp table t_q as
+select f.id, f.file_path from app.job_step_message_files f where f.message_id = (select id from t_ms);
+create temp table t_live as
+select f.id, f.file_path from app.job_step_message_files f where f.message_id = (select id from t_mf) order by f.sort_order limit 1;
+create temp table t_names as
+select tests.chat_path((select d2 from t_s), 'fresh.jpg') as fresh,
+       tests.chat_path((select d2 from t_s), 'stale.jpg') as stale,
+       'quarantine/' || tests.chat_path((select d2 from t_s), 'ghost.jpg') as ghost;
+grant select on t_q, t_live, t_names to public;
+
+set local role service_role;
+select is((select count(*)::int from api.step_chat_files_to_quarantine((select id from t_ms))), 1, 'the deleted message has one file to move');
+select ok((select o_source and not o_target and target_path = 'quarantine/' || file_path
+           from api.step_chat_files_to_quarantine((select id from t_ms))), 'source present, target free, target = quarantine/<path>');
+select ok(exists (select 1 from api.step_chat_files_to_quarantine() where file_path = (select file_path from t_q)), 'listed without a message id too (sweep)');
+select ok(not exists (select 1 from api.step_chat_files_to_quarantine() where file_path = (select file_path from t_live)), 'files of live messages are not listed');
+select throws_ok($$ select api.step_chat_mark_quarantined((select id from t_q), 'quarantine/elsewhere.jpg') $$, 'P0001', 'chat.bad_file', 'only to quarantine/<same path>');
+select throws_ok($$ select api.step_chat_mark_quarantined((select id from t_live), 'quarantine/' || (select file_path from t_live)) $$,
+                 'P0001', 'chat.bad_file', 'never for a live message');
+select throws_ok($$ select api.step_chat_mark_quarantined(gen_random_uuid(), 'quarantine/x') $$, 'P0001', 'chat.not_found', 'unknown file');
+reset role;
+update storage.objects set name = 'quarantine/' || name where bucket_id = 'step-chat-files' and name = (select file_path from t_q);
+set local role service_role;
+select ok((select not o_source and o_target from api.step_chat_files_to_quarantine((select id from t_ms))), 'after the move: target present, source gone');
+select lives_ok($$ select api.step_chat_mark_quarantined((select id from t_q), 'quarantine/' || (select file_path from t_q)) $$, 'the move is recorded');
+select lives_ok($$ select api.step_chat_mark_quarantined((select id from t_q), 'quarantine/' || (select file_path from t_q)) $$, 'recording again is a no-op');
+select is((select count(*)::int from api.step_chat_files_to_quarantine((select id from t_ms))), 0, 'nothing left to move');
+reset role;
+select is((select file_path from app.job_step_message_files where id = (select id from t_q)), 'quarantine/' || (select file_path from t_q),
+          'the row points at the quarantined object');
+
+select tests.login(tests.user('staff@i.test'));
+select is((select count(*)::int from storage.objects where name in ((select file_path from t_q), 'quarantine/' || (select file_path from t_q))), 0,
+          'the uploader reads neither the old nor the quarantined path');
+select throws_ok($$ select tests.upload((select file_path from t_q)) $$, '42501', null, 'the old path cannot be uploaded again (old URLs stay dead)');
+select throws_ok($$ select tests.upload('quarantine/' || tests.chat_path((select d1 from t_s), 'q.jpg')) $$, '42501', null, 'nobody uploads into quarantine/');
+delete from storage.objects where name = 'quarantine/' || (select file_path from t_q);
+reset role;
+select is((select count(*)::int from storage.objects where name = 'quarantine/' || (select file_path from t_q)), 1, 'nor deletes there');
+select tests.login(tests.user('admin@i.test'));
+select is((select count(*)::int from storage.objects where name like 'quarantine/%'), 0, 'an admin does not read quarantine/ either');
+reset role;
+
+-- Orphans: never-attached uploads after 24 h, quarantined objects no row points at.
+select tests.login(tests.user('staff@i.test'));
+select tests.upload((select fresh from t_names));
+select tests.upload((select stale from t_names));
+reset role;
+update storage.objects set created_at = now() - interval '25 hours' where name = (select stale from t_names);
+update storage.objects set created_at = now() - interval '2 hours' where name = (select fresh from t_names);
+insert into storage.objects (bucket_id, name) values ('step-chat-files', (select ghost from t_names)),
+  ('step-chat-files', 'quarantine/' || (select file_path from t_live));
+set local role service_role;
+select ok(exists (select 1 from api.step_chat_orphans() where name = (select stale from t_names)), 'an upload never attached for over 24 h is an orphan');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = (select fresh from t_names)), 'an unattached upload under 24 h old is kept (composer preview)');
+select ok(exists (select 1 from api.step_chat_orphans(p_grace => interval '1 hour') where name = (select fresh from t_names)), 'the grace is a parameter');
+select ok(exists (select 1 from api.step_chat_orphans() where name = (select ghost from t_names)), 'a quarantined object no row points at is an orphan');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_q)), 'a quarantined file of a deleted message is kept for the record');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_live)), 'a move not yet recorded is not taken for an orphan');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = (select file_path from t_live)), 'attached files are kept');
+reset role;
+delete from storage.objects where name = 'quarantine/' || (select file_path from t_live);
+
 -- 11. Closed job: read-only, delete still works --------------------------------------------
 select tests.login(tests.user('owner@i.test'));
 select api.cancel_job((select id from t_job), 'ลูกค้ายกเลิก');
@@ -414,6 +488,12 @@ delete from app.job_steps where id = (select d1 from t_s);
 select is((select count(*)::int from app.job_step_messages where job_step_id = (select d1 from t_s)), 0, 'removing the step removes its messages');
 select is((select count(*)::int from app.job_step_message_files where file_path like '%/' || (select d1 from t_s) || '/%'), 0, 'and their file rows');
 select ok((select count(*) > 0 from app.job_step_messages where job_step_id = (select d2 from t_s)), 'other threads stay');
+
+set local role service_role;
+select ok(exists (select 1 from api.step_chat_orphans() where name = (select file_path from t_live)), 'files of a removed step are orphans at once (no grace)');
+select ok(exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_q)), 'and so are its quarantined files');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = (select fresh from t_names)), 'uploads for steps that still exist keep their grace');
+reset role;
 
 select * from finish();
 rollback;

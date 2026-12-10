@@ -410,3 +410,8 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Called by pg_cron (pg_net) with a shared secret, not a user JWT: the function checks
+# x-sweep-secret itself (see supabase/functions/step-chat-sweep).
+[functions.step-chat-sweep]
+verify_jwt = false
