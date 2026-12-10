@@ -1,6 +1,18 @@
-import { useEffect, useMemo, useState, type ButtonHTMLAttributes } from 'react'
+import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, GitFork, Layers, Plus, Trash2 } from 'lucide-react'
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { ArrowDown, ArrowUp, GitFork, GripVertical, Layers, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '@/app/auth'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
@@ -145,6 +157,22 @@ function TemplateEditor({ template, canEdit, onSaved }: { template: Template | n
       next[0] = { ...next[0], parallel: false }
       return next
     })
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return
+    setRows((rs) => {
+      const from = rs.findIndex((r) => r.key === active.id)
+      const to = rs.findIndex((r) => r.key === over.id)
+      if (from < 0 || to < 0) return rs
+      const next = arrayMove(rs, from, to)
+      next[0] = { ...next[0], parallel: false }
+      return next
+    })
+  }
   const remove = (i: number) =>
     setRows((rs) => {
       const next = rs.filter((_, j) => j !== i)
@@ -187,6 +215,8 @@ function TemplateEditor({ template, canEdit, onSaved }: { template: Template | n
         {rows.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-muted">{t('templates.noSteps')}</p>
         ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={rows.map((r) => r.key)} strategy={verticalListSortingStrategy}>
           <ol className="flex flex-col gap-2">
             {rows.map((r, i) => {
               const p = processById.get(r.process_id)
@@ -194,7 +224,7 @@ function TemplateEditor({ template, canEdit, onSaved }: { template: Template | n
               const options = machinesFor(r.process_id)
               const newStage = i === 0 || seqs[i] !== seqs[i - 1]
               return (
-                <li key={r.key} className={cn('flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2', r.parallel && 'ml-6 border-dashed')}>
+                <SortableRow key={r.key} id={r.key} draggable={canEdit && rows.length > 1} dragLabel={t('templates.dragToReorder')} className={cn(r.parallel && 'ml-6 border-dashed')}>
                   <span className={cn('tabular w-16 shrink-0 text-xs font-medium', newStage ? 'text-fg' : 'text-muted')}>
                     {r.parallel ? <GitFork className="inline size-3.5" aria-label={t('templates.parallel')} /> : t('templates.level', { n: seqs[i] })}
                   </span>
@@ -229,10 +259,12 @@ function TemplateEditor({ template, canEdit, onSaved }: { template: Template | n
                       <IconBtn label={t('common.delete')} onClick={() => remove(i)}><Trash2 className="size-4" /></IconBtn>
                     </div>
                   )}
-                </li>
+                </SortableRow>
               )
             })}
           </ol>
+          </SortableContext>
+          </DndContext>
         )}
 
         {canEdit && (
@@ -269,6 +301,36 @@ function TemplateEditor({ template, canEdit, onSaved }: { template: Template | n
         </div>
       )}
     </section>
+  )
+}
+
+function SortableRow({ id, draggable, dragLabel, className, children }: { id: string; draggable: boolean; dragLabel: string; className?: string; children: ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !draggable })
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(
+        'flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2',
+        isDragging && 'relative z-10 opacity-80 shadow-lg ring-1 ring-brand',
+        className,
+      )}
+    >
+      {draggable && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          aria-label={dragLabel}
+          title={dragLabel}
+          className="-ml-1 cursor-grab touch-none rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg active:cursor-grabbing pointer-coarse:p-2"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="size-4" aria-hidden />
+        </button>
+      )}
+      {children}
+    </li>
   )
 }
 

@@ -201,6 +201,7 @@ const th = {
     anyMachine: 'ไม่ระบุ',
     needProcesses: 'ต้องเพิ่ม Process ก่อน',
     select: 'เลือก Template ทางซ้ายเพื่อแก้ไข',
+    dragToReorder: 'ลากเพื่อสลับลำดับ',
   },
   orders: {
     title: 'PO / ใบสั่งขาย',
@@ -1411,6 +1412,7 @@ const en: typeof th = {
     anyMachine: 'Any',
     needProcesses: 'Add processes first',
     select: 'Select a template on the left to edit',
+    dragToReorder: 'Drag to reorder',
   },
   orders: {
     title: 'POs / Sales orders',
