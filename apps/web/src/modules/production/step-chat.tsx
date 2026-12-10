@@ -271,6 +271,7 @@ function Composer({ stepId, jobId, big }: { stepId: string; jobId: string; big?:
 
   // Pasting a screenshot attaches it.
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+    if (add.isPending) return e.preventDefault()
     const pasted = Array.from(e.clipboardData.files)
     if (pasted.length === 0) return
     e.preventDefault()
@@ -312,6 +313,9 @@ function Composer({ stepId, jobId, big }: { stepId: string; jobId: string; big?:
           }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
+          // Locked while sending: success clears the draft, so later edits would be lost.
+          readOnly={add.isPending}
+          aria-busy={add.isPending}
           aria-invalid={!!error || tooLong}
           className={cn('resize-none overflow-y-auto border-0 focus:ring-0', big ? 'min-h-24 text-base' : 'min-h-16')}
         />
