@@ -117,8 +117,10 @@ function Thread({ items, stepId, big }: { items: StepMessage[]; stepId: string; 
         return (
           <li key={m.id} className={cn('group flex max-w-[88%] flex-col gap-0.5', own ? 'items-end self-end' : 'items-start self-start')}>
             <div className={cn('flex flex-wrap items-baseline gap-x-1.5 px-1 text-xs text-muted', own && 'flex-row-reverse')}>
-              {!own && <span className={cn('font-medium', m.author_name && 'text-fg')}>{name}</span>}
-              <time dateTime={m.created_at} title={formatDateTime(m.created_at)}>{formatRelative(m.created_at, now)}</time>
+              {/* Sender and full date-time on every message, own ones too (owner, 2026-12-10). */}
+              <span className={cn('font-medium', m.author_name && 'text-fg')}>{name}</span>
+              <span aria-hidden="true">·</span>
+              <time dateTime={m.created_at} title={formatRelative(m.created_at, now)}>{formatDateTime(m.created_at)}</time>
             </div>
             <div className={cn('flex items-start gap-1', own && 'flex-row-reverse')}>
               <div className={cn('min-w-0 rounded-2xl px-3 py-2', own ? 'rounded-tr-sm bg-brand/15' : 'rounded-tl-sm border border-border bg-surface')}>
