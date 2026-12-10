@@ -5,6 +5,8 @@ import { useAuth } from './auth'
 
 // Everything a board change can affect; refetched together.
 const keys = ['board', 'machine-load', 'downtimes', 'job', 'jobs', 'dashboard', 'notifications', 'outsource', 'vendor-performance', 'stock']
+// Tables whose change needs only a few keys refetched.
+const narrow: Record<string, string[]> = { job_step_messages: ['step-chat', 'notifications'] }
 
 // Private per-tenant topic fed by app.broadcast_board() (design §6.8). One "changed" event per
 // transaction; bursts are coalesced before refetching. Polling stays as the fallback.
@@ -19,6 +21,7 @@ export function useTenantRealtime() {
   useEffect(() => {
     if (!tenantId || !userId || !token.current) return
     let timer: ReturnType<typeof setTimeout> | undefined
+    const pending = new Set<string>()
     let cancelled = false
     let channel: ReturnType<typeof supabase.channel> | undefined
 
@@ -26,10 +29,15 @@ export function useTenantRealtime() {
       if (cancelled) return
       channel = supabase
         .channel(`tenant:${tenantId}:board`, { config: { private: true } })
-        .on('broadcast', { event: 'changed' }, () => {
+        .on('broadcast', { event: 'changed' }, (msg) => {
+          // A chat message touches only the threads and the bell (design-step-chat §6), not the board.
+          const table = (msg.payload as { table?: string } | undefined)?.table
+          const affected = table && Object.hasOwn(narrow, table) ? narrow[table] : keys
+          affected.forEach((k) => pending.add(k))
           clearTimeout(timer)
           timer = setTimeout(() => {
-            keys.forEach((k) => qc.invalidateQueries({ queryKey: [k, tenantId] }))
+            pending.forEach((k) => qc.invalidateQueries({ queryKey: [k, tenantId] }))
+            pending.clear()
           }, 300)
         })
         .subscribe()

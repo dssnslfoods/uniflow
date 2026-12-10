@@ -20,6 +20,8 @@ import { useToast } from '@/shared/ui/toast'
 import { useAddRework, useProfileNames, formatMinutes, runMinutes, useJobDetail, type JobDetail } from './api'
 import { JobImages } from './job-images'
 import { StepNote } from './step-note'
+import { StepChat, StepChatButton } from './step-chat'
+import { CHAT_UNRELEASED_JOB, useStepMessageCounts } from './step-chat-api'
 import { JobMaterialsIssue } from '../inventory/job-materials'
 import { JobStatusPill } from './job-status'
 import { DocFlow } from './doc-flow'
@@ -55,7 +57,8 @@ function currentStepId(steps: JobDetail['steps']) {
 // Job card (FR-4.8): flow with plan vs actual, PO lines, activity log.
 // `embedded`: shown inside JobModal, so there is no back link and no page-width cap.
 // `focusStepId`: the step the user came from (e.g. an outsource row); defaults to the current step.
-export function JobPage({ jobId, embedded = false, focusStepId }: { jobId: string; embedded?: boolean; focusStepId?: string }) {
+// `openChatStepId`: a design step whose chat starts open (the link in a step_message notification).
+export function JobPage({ jobId, embedded = false, focusStepId, openChatStepId }: { jobId: string; embedded?: boolean; focusStepId?: string; openChatStepId?: string }) {
   const { t } = useTranslation()
   const detail = useJobDetail(jobId)
   const { hasRole, claims } = useAuth()
@@ -66,6 +69,16 @@ export function JobPage({ jobId, embedded = false, focusStepId }: { jobId: strin
   const names = useProfileNames(actorIds)
   const highlightId = focusStepId ?? (detail.data ? currentStepId(detail.data.job.steps) : null)
   const highlightRef = useRef<HTMLLIElement>(null)
+  const [chatOpen, setChatOpen] = useState<Set<string>>(() => new Set(openChatStepId ? [openChatStepId] : []))
+  const toggleChat = (id: string) => setChatOpen((open) => {
+    const next = new Set(open)
+    if (!next.delete(id)) next.add(id)
+    return next
+  })
+  // Counts also find old threads on a step whose process is no longer a design one (still readable).
+  const chatReleased = !!detail.data && !CHAT_UNRELEASED_JOB.includes(detail.data.job.status)
+  const chatCounts = useStepMessageCounts(jobId, chatReleased)
+  const hasChat = (s: { id?: string; step_type: string }) => s.step_type === 'design' || (chatCounts.data?.get(s.id!)?.count ?? 0) > 0
   // Bring the highlighted step into view each time a job opens.
   const loaded = !!detail.data
   useEffect(() => {
@@ -139,6 +152,9 @@ export function JobPage({ jobId, embedded = false, focusStepId }: { jobId: strin
                     {s.machine_id && <span className="text-sm text-muted">· {machineName.get(s.machine_id)}</span>}
                     {s.id === highlightId && <span className="ml-auto rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-brand-fg">{t('job.thisStep')}</span>}
                     <span className={cn('rounded-full bg-surface-2 px-2 py-0.5 text-xs', s.id !== highlightId && 'ml-auto')}>{t(`stepStatus.${s.status}`)}</span>
+                    {hasChat(s) && (
+                      <StepChatButton stepId={s.id!} count={chatCounts.data?.get(s.id!)?.count} expanded={chatOpen.has(s.id!)} onClick={() => toggleChat(s.id!)} />
+                    )}
                   </div>
                   <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-0.5 pl-16 text-xs text-muted sm:grid-cols-4">
                     <span>{t('job.planned')}: {fmtTime(s.planned_start)}</span>
@@ -155,6 +171,11 @@ export function JobPage({ jobId, embedded = false, focusStepId }: { jobId: strin
                   <StepNote stepId={s.id!} note={s.note} canEdit={canNote && job.status !== 'completed' && job.status !== 'cancelled'} className="mt-1.5 pl-16" />
                   {s.status === 'done' && canRework && (job.status === 'in_production' || job.status === 'ready_to_deliver') && (
                     <ReworkForm stepId={s.id!} suggestedQty={Number(s.waste_qty)} />
+                  )}
+                  {hasChat(s) && chatOpen.has(s.id!) && (
+                    <section aria-label={t('stepChat.title')} className="mt-2.5 sm:pl-16">
+                      <StepChat stepId={s.id!} jobId={job.id} jobStatus={job.status} stepType={s.step_type} />
+                    </section>
                   )}
                 </li>
               )

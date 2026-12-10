@@ -166,6 +166,16 @@ const jobRoute = createRoute({
   },
 })
 
+// Target of a step_message notification: the job with that design step's chat open.
+const jobStepRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/jobs/$jobId/steps/$stepId',
+  component: function JobStepRoute() {
+    const { jobId, stepId } = jobStepRoute.useParams()
+    return <JobPage key={`${jobId}:${stepId}`} jobId={jobId} focusStepId={stepId} openChatStepId={stepId} />
+  },
+})
+
 const jobTicketRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/jobs/$jobId/ticket',
@@ -200,6 +210,7 @@ const routeTree = rootRoute.addChildren([
     page('/floor', () => <FloorPage />),
     floorStepRoute,
     jobRoute,
+    jobStepRoute,
     jobTicketRoute,
     page('/admin', AdminTenantsPage),
     adminUsersRoute,
