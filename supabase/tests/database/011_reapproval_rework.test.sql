@@ -35,9 +35,9 @@ select throws_ok(format($$ select api.edit_workflow(%L, %L) $$, (tests.job('โ�
 
 select throws_ok(format($$ select api.edit_workflow(%L, %L) $$, (tests.job('โบรชัวร์ Open House')).id,
                         (select jsonb_agg(case when x ->> 'id' = (tests.step('โบรชัวร์ Open House', 'PLATE')).id::text
-                                               then jsonb_set(x, '{planned_qty}', '1') else x end)
+                                               then jsonb_set(x, '{process_id}', to_jsonb((tests.step('โบรชัวร์ Open House', 'CUT')).process_id)) else x end)
                          from jsonb_array_elements(tests.flow('โบรชัวร์ Open House')) x)),
-                 'P0001', 'workflow.locked_step_changed', 'a running step cannot be changed');
+                 'P0001', 'workflow.locked_step_changed', 'a running step cannot change its process');
 
 -- Valid edit: fold more per sheet on the print (n_up 4) and drop the FOLD step
 select lives_ok(format($$ select api.edit_workflow(%L, %L, 'เปลี่ยนเป็นพิมพ์ 4 หน้าต่อแผ่น') $$, (tests.job('โบรชัวร์ Open House')).id,
