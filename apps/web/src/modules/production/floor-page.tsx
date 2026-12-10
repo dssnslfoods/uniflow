@@ -14,6 +14,7 @@ import { formatDate } from '../orders/format'
 import { JobImages } from './job-images'
 import { JobModal } from './job-page'
 import { StepNote } from './step-note'
+import { StepChat } from './step-chat'
 import { ScanBanner } from './scan-banner'
 import { useMembers } from '../settings/api'
 import {
@@ -493,6 +494,13 @@ function SpecSheet({ step, processName, machineName, onClose, onOpenJob }: { ste
           )}
           {info && <StepNote stepId={step.id} note={info.note} canEdit={canNote} big className="mt-2" />}
         </section>
+
+        {step.step_type === 'design' && (
+          <section>
+            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('stepChat.title')}</h3>
+            <StepChat key={step.id} stepId={step.id} jobId={step.job_id} jobStatus={step.job.status} stepType={step.step_type} big />
+          </section>
+        )}
 
         <section>
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('jobImages.title')}</h3>

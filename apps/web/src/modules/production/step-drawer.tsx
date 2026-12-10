@@ -14,6 +14,7 @@ import { formatMinutes, runMinutes, useJobDetail, type BoardStep } from './api'
 import { JobImages } from './job-images'
 import { JobModal } from './job-page'
 import { JobStatusPill } from './job-status'
+import { StepChat } from './step-chat'
 
 const fmtTime = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '—'
@@ -110,6 +111,13 @@ export function StepDrawer({ step, processName, machineName, focused, onFocusJob
             </Row>
           </dl>
         </section>
+
+        {step.step_type === 'design' && (
+          <section>
+            <h4 className="mb-2 text-[13px] font-medium">{t('stepChat.title')}</h4>
+            <StepChat key={step.id} stepId={step.id} jobId={step.job_id} jobStatus={step.job.status} stepType={step.step_type} />
+          </section>
+        )}
 
         <section>
           <h4 className="mb-2 text-[13px] font-medium">{t('jobImages.title')}</h4>

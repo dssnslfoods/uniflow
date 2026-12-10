@@ -68,6 +68,9 @@ insert into app.delivery_items (tenant_id, delivery_id, job_id, qty)
 select d.tenant_id, d.id, j.id, 1 from app.deliveries d join app.jobs j on j.sales_order_id = d.sales_order_id;
 insert into app.proofs (tenant_id, job_id, version, file_path) select tenant_id, id, 1, tenant_id || '/p.pdf' from app.jobs;
 insert into app.job_images (tenant_id, job_id, file_path) select tenant_id, id, tenant_id || '/' || id || '/i.jpg' from app.jobs;
+insert into app.job_step_messages (tenant_id, job_step_id, body) select tenant_id, id, 'แชท' from app.job_steps;
+insert into app.job_step_message_files (tenant_id, message_id, file_path, file_name, mime_type, size_bytes)
+select tenant_id, id, tenant_id || '/' || id || '/f.pdf', 'f.pdf', 'application/pdf', 1 from app.job_step_messages;
 
 -- Every app table has RLS on ---------------------------------------------------
 select is_empty($$
