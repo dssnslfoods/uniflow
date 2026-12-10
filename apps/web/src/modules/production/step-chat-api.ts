@@ -39,8 +39,8 @@ export function chatFileType(file: File): string | null {
 
 export const isImageType = (mime: string) => mime.startsWith('image/')
 
-// Signed URLs are short-lived (security review M1: a URL keeps working after its message is
-// deleted, until it expires). The thread refetches every 30 s, so keep each URL until it is close
+// Signed URLs are short-lived. Since M1 was fixed, deleting a message moves its files away, so
+// their URLs return 404 at once; the short TTL stays as defence in depth. The thread refetches every 30 s, so keep each URL until it is close
 // to expiry; signing again each time would give every image a new URL and reload it.
 const SIGN_SECONDS = 10 * 60
 const signed = new Map<string, { url: string; until: number }>()
@@ -147,9 +147,14 @@ export function useDeleteStepMessage(_stepId: string): UseMutationResult<void, C
   const qc = useQueryClient()
   const base = useTenantKey('step-chat')
   return useMutation<void, ChatError, string>({
+    // Through the Edge Function: it soft-deletes with the caller's rights, then moves the files to
+    // quarantine/ so signed URLs already handed out stop working (security review M1).
     mutationFn: async (messageId) => {
-      const { error } = await rpc().rpc('delete_step_message', { p_message: messageId })
-      if (error) throw error
+      const { error } = await supabase.functions.invoke('delete-step-message', { body: { messageId } })
+      if (error) {
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+        throw { message: body?.message ?? error.message, details: body?.code ?? null } satisfies ChatError
+      }
     },
     onSettled: () => qc.invalidateQueries({ queryKey: base }),
   })
