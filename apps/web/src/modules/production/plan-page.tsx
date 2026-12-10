@@ -582,7 +582,10 @@ function JobCard({ job, lines, approvals, canPlan, onDirty }: CardProps) {
             const options = r.outsourced ? [] : machinesFor(r.process_id)
             const canOutsource = p?.step_type !== 'delivery'
             const needsMachine = r.step_type === 'internal' && options.length > 0 && !r.machine_id
-            const rowEditable = stepsEditable && !isLocked(r)
+            // Started steps (supervisor and up, owner 2026-12-10): order, machine and quantities can change;
+            // the process, the outsource tick and removal stay locked.
+            const rowEditable = stepsEditable
+            const rowStructural = stepsEditable && !isLocked(r)
             return (
               <li key={r.key} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border px-3 py-2', r.parallel && 'ml-6 border-dashed', flowEdit && isLocked(r) && 'bg-surface-2/60')}>
                 <span className="tabular w-10 shrink-0 text-xs font-medium text-muted sm:w-14">
@@ -635,14 +638,16 @@ function JobCard({ job, lines, approvals, canPlan, onDirty }: CardProps) {
                     )}
                     <IconBtn label="up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="size-4" /></IconBtn>
                     <IconBtn label="down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown className="size-4" /></IconBtn>
-                    <IconBtn label={t('common.delete')} onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)); touch() }}><Trash2 className="size-4" /></IconBtn>
+                    {rowStructural && (
+                      <IconBtn label={t('common.delete')} onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)); touch() }}><Trash2 className="size-4" /></IconBtn>
+                    )}
                   </div>
                 )}
 
-                {canOutsource && (rowEditable || r.outsourced) && (
+                {canOutsource && (rowStructural || r.outsourced) && (
                   <OutsourceBox
                     row={r}
-                    editable={rowEditable}
+                    editable={rowStructural}
                     vendors={vendors.data ?? []}
                     vendorName={r.vendor_id ? vendorName.get(r.vendor_id) : undefined}
                     onToggle={(on) => setOutsourced(i, on)}

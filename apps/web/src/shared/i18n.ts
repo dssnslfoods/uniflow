@@ -355,11 +355,11 @@ const th = {
     sentBack: 'ส่งกลับมาให้แก้',
     locked: 'Job นี้ส่งอนุมัติแล้ว แก้ไขไม่ได้',
     editFlow: 'แก้ไข Flow',
-    reflowHint: 'ขั้นตอนที่เริ่มแล้วถูกล็อก — เมื่อส่ง Job จะกลับไปรออนุมัติ ขั้นตอนที่กำลังทำยังทำต่อได้',
+    reflowHint: 'ขั้นตอนที่เริ่มแล้วย้ายลำดับ เปลี่ยนเครื่องและจำนวนได้ แต่ลบไม่ได้ — เมื่อส่ง Job จะกลับไปรออนุมัติ ขั้นตอนที่กำลังทำยังทำต่อได้',
     reflowSubmit: 'ส่งอนุมัติ Flow ใหม่',
     reflowReason: 'เหตุผลที่แก้ Flow (ผู้อนุมัติจะเห็น)',
     reflowSubmitted: 'ส่ง Flow ใหม่ไปรออนุมัติแล้ว',
-    lockedStep: 'เริ่มแล้ว — แก้ไม่ได้',
+    lockedStep: 'เริ่มแล้ว — ลบหรือเปลี่ยนชนิดขั้นตอนไม่ได้',
     rework: 'แก้งาน',
   },
   jobStatus: {
@@ -1218,7 +1218,7 @@ const th = {
     workflow: {
       not_editable: 'แก้ Flow ของ Job สถานะนี้ไม่ได้',
       locked_step_removed: 'ลบขั้นตอนที่เริ่มแล้วไม่ได้',
-      locked_step_changed: 'แก้ขั้นตอนที่เริ่มแล้วไม่ได้ (รวมถึงย้ายลำดับ)',
+      locked_step_changed: 'ขั้นตอนที่เริ่มแล้วเปลี่ยนชนิดขั้นตอนหรือการส่งข้างนอกไม่ได้',
     },
     rework: { source_not_finished: 'เพิ่มแก้งานได้เฉพาะขั้นตอนที่เสร็จแล้ว' },
     outsource: {
@@ -1606,11 +1606,11 @@ const en: typeof th = {
     sentBack: 'Sent back to fix',
     locked: 'Submitted for approval — read-only',
     editFlow: 'Edit flow',
-    reflowHint: 'Started steps are locked — the job goes back for approval; running steps continue',
+    reflowHint: 'Started steps can be reordered and change machine or quantity, but not removed — the job goes back for approval; running steps continue',
     reflowSubmit: 'Submit new flow',
     reflowReason: 'Why does the flow change? (the approver sees this)',
     reflowSubmitted: 'New flow submitted for approval',
-    lockedStep: 'Started — locked',
+    lockedStep: "Started — can't be removed or change process",
     rework: 'Rework',
   },
   jobStatus: {
@@ -2469,7 +2469,7 @@ const en: typeof th = {
     workflow: {
       not_editable: "This job's flow can't be edited in its current status",
       locked_step_removed: "Started steps can't be removed",
-      locked_step_changed: "Started steps can't be changed (including their order)",
+      locked_step_changed: "Started steps can't change their process or outsourcing",
     },
     rework: { source_not_finished: 'Rework can only follow a finished step' },
     outsource: {
