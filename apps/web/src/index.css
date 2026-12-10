@@ -99,6 +99,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Printed pages (delivery note, job ticket) are white paper: the app background must not show,
+   in light or dark mode, even with the browser's "background graphics" option on. */
+@media print {
+  html,
+  body,
+  #root {
+    background: #fff !important;
+    color-scheme: light;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
