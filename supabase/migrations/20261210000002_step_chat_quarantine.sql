@@ -10,6 +10,7 @@
 -- moves that did not complete and removes orphaned objects:
 --   * uploads never attached to a message, after a 24 h grace (the composer previews them);
 --   * files whose step (or job, or shop) is gone: the cascade removed their rows.
+-- Nothing under quarantine/ is ever removed (owner decision D2: kept forever).
 -- Direct SQL on storage.objects is never used to change objects: the Storage API owns them.
 
 -- Files still to move: attached to a deleted message and not yet under quarantine/. o_source /
@@ -67,10 +68,10 @@ begin
 end
 $$;
 
--- Objects in step-chat-files that no file row references and that can go:
---   * quarantine/<p>: neither quarantine/<p> nor <p> is referenced (the row went with its step;
---     checking <p> too keeps a move that is not recorded yet);
---   * <p> outside quarantine/: its step no longer exists, or it was uploaded more than p_grace ago.
+-- Objects in step-chat-files that no file row references and that can go. Never anything under
+-- quarantine/: those are kept for the record (owner decision D2), even once their row is gone.
+-- Outside quarantine/: its step no longer exists, or it was uploaded more than p_grace ago
+-- (api.add_step_message no longer accepts uploads that old, see app.step_chat_stored_file).
 create function api.step_chat_orphans(p_limit int default 500, p_grace interval default interval '24 hours')
 returns table (name text)
 language plpgsql stable security definer
@@ -87,17 +88,14 @@ begin
   from storage.objects o
   where o.bucket_id = 'step-chat-files'
     and o.name is not null
-    and not exists (select 1 from app.job_step_message_files f where f.file_path = o.name)
-    and case
-          when left(o.name, 11) = 'quarantine/' then
-            not exists (select 1 from app.job_step_message_files f where f.file_path = substr(o.name, 12))
-          else
-            o.created_at < now() - coalesce(p_grace, interval '24 hours')
-            or split_part(o.name, '/', 3) !~* v_uuid
-            or not exists (select 1 from app.job_steps s
-                           where s.id = case when split_part(o.name, '/', 3) ~* v_uuid
-                                             then split_part(o.name, '/', 3)::uuid end)
-        end
+    and left(o.name, 11) <> 'quarantine/'
+    and not exists (select 1 from app.job_step_message_files f
+                    where f.file_path in (o.name, 'quarantine/' || o.name))
+    and (o.created_at < now() - coalesce(p_grace, interval '24 hours')
+         or split_part(o.name, '/', 3) !~* v_uuid
+         or not exists (select 1 from app.job_steps s
+                        where s.id = case when split_part(o.name, '/', 3) ~* v_uuid
+                                          then split_part(o.name, '/', 3)::uuid end))
   order by o.created_at, o.name
   limit greatest(least(coalesce(p_limit, 500), 1000), 1);
 end
@@ -108,8 +106,9 @@ revoke execute on function api.step_chat_files_to_quarantine(uuid, int), api.ste
 grant execute on function api.step_chat_files_to_quarantine(uuid, int), api.step_chat_mark_quarantined(uuid, text),
   api.step_chat_orphans(int, interval) to service_role;
 
--- Upload target: as before, and never the original path of a quarantined file (an old signed URL
--- for that path must not start serving something again).
+-- Upload target: as before, and never a path a file row points at, nor the original path of a
+-- quarantined file (an old signed URL for that path must not start serving something again; this
+-- also covers the moment between the move and recording it).
 create or replace function app.step_chat_upload_ok(p_name text) returns boolean
 language sql stable security definer
 set search_path = ''
@@ -119,7 +118,7 @@ as $$
      and split_part(p_name, '/', 2) ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
      and split_part(p_name, '/', 3) ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
      and split_part(p_name, '/', 4) <> ''
-     and not exists (select 1 from app.job_step_message_files f where f.file_path = 'quarantine/' || p_name)
+     and not exists (select 1 from app.job_step_message_files f where f.file_path in (p_name, 'quarantine/' || p_name))
      and exists (
        select 1 from app.job_steps s
        join app.jobs j on j.id = s.job_id and j.tenant_id = s.tenant_id
@@ -131,6 +130,43 @@ as $$
          and s.tenant_id = app.tenant_id()
          and s.step_type = 'design' and p.step_type = 'design'
          and j.status in ('approved', 'in_production', 'on_hold', 'ready_to_deliver', 'partially_delivered'))
+$$;
+
+-- The uploaded object behind a path (as in 20261210000001), but only an upload from the last 23 h:
+-- the sweep removes unattached uploads after 24 h, so an older one must not be attached now
+-- (it could be removed right after). The client uploads at send time, so users never hit this.
+create or replace function app.step_chat_stored_file(p_path text, out o_found boolean, out o_size jsonb, out o_mime text)
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_meta jsonb;
+  v_col  text;
+begin
+  if to_regclass('storage.objects') is null then
+    return;
+  end if;
+  select case
+           when exists (select 1 from pg_catalog.pg_attribute
+                        where attrelid = 'storage.objects'::regclass and attname = 'owner_id' and not attisdropped)
+             then 'owner_id'
+           when exists (select 1 from pg_catalog.pg_attribute
+                        where attrelid = 'storage.objects'::regclass and attname = 'owner' and not attisdropped)
+             then 'owner'
+         end into v_col;
+  if v_col is null or auth.uid() is null then
+    o_found := false;
+    return;
+  end if;
+  execute format(
+    'select coalesce(o.metadata, ''{}''::jsonb) from storage.objects o
+     where o.bucket_id = ''step-chat-files'' and o.name = $1 and o.%I::text = $2
+       and o.created_at > now() - interval ''23 hours'' limit 1', v_col)
+  into v_meta using p_path, auth.uid()::text;
+  o_found := v_meta is not null;
+  o_size := v_meta -> 'size';
+  o_mime := v_meta ->> 'mimetype';
+end
 $$;
 
 -- Hourly sweep: POST to the step-chat-sweep Edge Function with the shared secret. Needs pg_net

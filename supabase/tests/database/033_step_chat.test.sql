@@ -3,7 +3,7 @@
 -- read-only once the job is closed, tenant isolation for the API and Storage.
 begin;
 \ir ../helpers/auth.sql
-select plan(158);
+select plan(160);
 
 create temp table t_ctx as
 select tests.tenant(tests.user('owner@i.test'), 'I') as tenant_i,
@@ -458,13 +458,18 @@ select tests.upload((select stale from t_names));
 reset role;
 update storage.objects set created_at = now() - interval '25 hours' where name = (select stale from t_names);
 update storage.objects set created_at = now() - interval '2 hours' where name = (select fresh from t_names);
+select tests.login(tests.user('staff@i.test'));
+select throws_ok($$ select api.add_step_message((select d2 from t_s), null, jsonb_build_array(tests.chat_file((select stale from t_names)))) $$,
+                 'P0001', 'chat.bad_file', 'an upload older than 23 h cannot be attached (the sweep may remove it)');
+select is(app.step_chat_upload_ok((select file_path from t_live)), false, 'no upload to a path a file row points at (move not yet recorded)');
+reset role;
 insert into storage.objects (bucket_id, name) values ('step-chat-files', (select ghost from t_names)),
   ('step-chat-files', 'quarantine/' || (select file_path from t_live));
 set local role service_role;
 select ok(exists (select 1 from api.step_chat_orphans() where name = (select stale from t_names)), 'an upload never attached for over 24 h is an orphan');
 select ok(not exists (select 1 from api.step_chat_orphans() where name = (select fresh from t_names)), 'an unattached upload under 24 h old is kept (composer preview)');
 select ok(exists (select 1 from api.step_chat_orphans(p_grace => interval '1 hour') where name = (select fresh from t_names)), 'the grace is a parameter');
-select ok(exists (select 1 from api.step_chat_orphans() where name = (select ghost from t_names)), 'a quarantined object no row points at is an orphan');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = (select ghost from t_names)), 'nothing under quarantine/ is ever an orphan (kept forever, D2)');
 select ok(not exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_q)), 'a quarantined file of a deleted message is kept for the record');
 select ok(not exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_live)), 'a move not yet recorded is not taken for an orphan');
 select ok(not exists (select 1 from api.step_chat_orphans() where name = (select file_path from t_live)), 'attached files are kept');
@@ -491,7 +496,7 @@ select ok((select count(*) > 0 from app.job_step_messages where job_step_id = (s
 
 set local role service_role;
 select ok(exists (select 1 from api.step_chat_orphans() where name = (select file_path from t_live)), 'files of a removed step are orphans at once (no grace)');
-select ok(exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_q)), 'and so are its quarantined files');
+select ok(not exists (select 1 from api.step_chat_orphans() where name = 'quarantine/' || (select file_path from t_q)), 'but its quarantined files are kept (D2)');
 select ok(not exists (select 1 from api.step_chat_orphans() where name = (select fresh from t_names)), 'uploads for steps that still exist keep their grace');
 reset role;
 

@@ -345,6 +345,8 @@ setup แบบ `019_job_images` (tenant I: owner, supervisor, staff ×2, execut
 - Edge Function `step-chat-sweep` (ไม่ตรวจ JWT, ต้องมี header `x-sweep-secret` = `STEP_CHAT_SWEEP_SECRET`): ย้ายไฟล์ที่ค้าง (ย้ายไม่สำเร็จ, ข้อความที่ลบก่อนแก้ M1) และลบ object กำพร้าผ่าน Storage API:
   - อัปโหลดแล้วไม่ได้แนบ เกิน 24 ชม.
   - ไฟล์ของ step/job/ร้านที่ถูกลบ (แถวหายไปตาม cascade) — ลบทันทีไม่มีระยะผ่อน
-  - object ใน `quarantine/` ที่ไม่มีแถวใดอ้างถึง (ทั้ง path ใหม่และ path เดิม)
+  - **ไม่ลบอะไรใน `quarantine/` เลย** (D2 เก็บถาวร แม้แถวจะหายไปตาม cascade ของ step)
+- `api.add_step_message` ไม่รับไฟล์ที่อัปโหลดเกิน 23 ชม. (`chat.bad_file`) กันไม่ให้ sweep ลบไฟล์ที่เพิ่งแนบ — client อัปโหลดตอนกดส่งจึงไม่กระทบผู้ใช้
+- อัปโหลดไม่ได้ที่ path ที่มีแถวไฟล์อ้างถึงอยู่ หรือ path เดิมของไฟล์ที่ quarantine แล้ว
 - ไม่แก้ `storage.objects` ด้วย SQL ตรง — Storage API เป็นเจ้าของ object
 - ตั้งค่าครั้งเดียวบน hosted (เจ้าของทำ): เปิด pg_net, Vault secrets `project_url` และ `step_chat_sweep_secret`, function secret `STEP_CHAT_SWEEP_SECRET` — ก่อนตั้งค่า cron ทำงานแต่ไม่ทำอะไร
