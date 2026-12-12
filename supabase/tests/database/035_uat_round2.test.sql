@@ -2,7 +2,7 @@
 -- PO status after a job is cancelled, reopening a PO whose jobs were cancelled, platform admins.
 begin;
 \ir ../helpers/auth.sql
-select plan(27);
+select plan(32);
 
 create temp table t_ctx as select tests.tenant(tests.user('owner@u.test'), 'U') as tenant_u;
 grant select on t_ctx to public;
@@ -180,6 +180,30 @@ select lives_ok($$ select api.edit_workflow((select job_id from t_mv), tests.flo
                 'a paused step can move to another machine');
 select is((select machine_id from app.job_steps where id = (select step_id from t_mv)), (select alt_machine from t_mv),
           'the paused step is on the new machine');
+
+-- ---- 8. No account takeover through the member screens (owner, 2026-12-12) ----
+reset role;
+-- outside@: signed up on their own. made@: a login shop U created (stamped by invite-member).
+-- pre@: someone registered this address but never confirmed it.
+select tests.user('outside@u.test'), tests.user('made@u.test');
+update auth.users set raw_app_meta_data = jsonb_build_object('managed_by_tenant', (select tenant_u from t_ctx))
+where id = tests.user('made@u.test');
+insert into auth.users (email) values ('pre@u.test');
+create temp table t_made as select tests.user('made@u.test') as id;
+grant select on t_made to public;
+select tests.login(tests.user('owner@u.test'));
+select api.add_member('outside@u.test', '{staff}');
+select api.add_member('made@u.test', '{staff}');
+select is((select only_here from api.list_members() where email = 'outside@u.test'), false,
+          'a login the shop did not create is not the shop''s to edit');
+select throws_ok($$ select api.assert_can_set_password((select membership_id from api.list_members() where email = 'outside@u.test')) $$,
+                 'P0001', 'member.shared_account', 'cannot set the password of a login the shop did not create');
+select throws_ok($$ select api.set_member_name((select membership_id from api.list_members() where email = 'outside@u.test'), 'x') $$,
+                 'P0001', 'member.shared_account', 'cannot rename a login the shop did not create');
+select is(api.assert_can_set_password((select membership_id from api.list_members() where email = 'made@u.test')),
+          (select id from t_made), 'can set the password of a login the shop created');
+select throws_ok($$ select api.add_member('pre@u.test', '{staff}') $$, 'P0001', 'member.unconfirmed_account',
+                 'an unconfirmed account cannot join the shop');
 
 select * from finish();
 rollback;

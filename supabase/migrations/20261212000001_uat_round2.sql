@@ -291,6 +291,8 @@ set search_path = ''
 as $$
   select not exists (select 1 from app.memberships where user_id = p_user and tenant_id <> p_tenant)
      and not exists (select 1 from app.platform_admins where user_id = p_user)
+     -- Section 10: and the shop made this login itself (invite-member stamps it).
+     and exists (select 1 from auth.users u where u.id = p_user and u.raw_app_meta_data ->> 'managed_by_tenant' = p_tenant::text)
 $$;
 revoke execute on function app.member_only_here(uuid, uuid) from public;
 
@@ -315,3 +317,105 @@ drop trigger if exists job_steps_running_keeps_machine on app.job_steps;
 create trigger job_steps_running_keeps_machine
   before update of machine_id on app.job_steps
   for each row execute function app.job_steps_running_keeps_machine();
+
+-- 10. Security (owner, 2026-12-12): no account takeover through the member screens.
+--
+--    a) A shop admin could add any existing login by email (someone who signed up but has no shop
+--       yet) and then set its password, taking over that person's login. Name and password may now
+--       be changed only for logins the shop created itself: invite-member stamps
+--       app_metadata.managed_by_tenant when it creates the account (by password or by invitation),
+--       and member_only_here (above) checks the stamp. Anyone else can still be sent a reset email,
+--       which reaches the real owner of the address.
+--    b) An account whose email address was never confirmed cannot be added to a shop. Together with
+--       "Confirm email" turned on in Supabase Auth, someone who registers a colleague's address first
+--       can no longer be let into the shop when the colleague is invited.
+--
+--    Backfill: logins made by a shop before the stamp existed. An account created at most 10 minutes
+--    before its only membership, which someone else added, was made through invite-member.
+update auth.users u
+set raw_app_meta_data = coalesce(u.raw_app_meta_data, '{}'::jsonb) || jsonb_build_object('managed_by_tenant', m.tenant_id::text)
+from app.memberships m
+where m.user_id = u.id
+  and not (coalesce(u.raw_app_meta_data, '{}'::jsonb) ? 'managed_by_tenant')
+  and m.created_by is not null and m.created_by <> u.id
+  and m.created_at >= u.created_at and m.created_at <= u.created_at + interval '10 minutes'
+  and not exists (select 1 from app.memberships o where o.user_id = u.id and o.id <> m.id);
+
+create or replace function app.assert_email_confirmed(p_user uuid) returns void
+language plpgsql stable security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from auth.users where id = p_user and email_confirmed_at is null) then
+    perform app.fail('member.unconfirmed_account');
+  end if;
+end
+$$;
+revoke execute on function app.assert_email_confirmed(uuid) from public;
+
+create or replace function api.add_member(p_email text, p_roles app.role[]) returns uuid
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_tenant uuid := app.tenant_id();
+  v_user   uuid;
+  v_id     uuid;
+begin
+  perform app.require_role('admin');
+  if coalesce(cardinality(p_roles), 0) = 0 then
+    perform app.fail('member.roles_required');
+  end if;
+
+  select id into v_user from auth.users where lower(email) = lower(trim(p_email));
+  if v_user is null then
+    perform app.fail('member.user_not_found');
+  end if;
+  perform app.assert_email_confirmed(v_user);
+
+  select id into v_id from app.memberships where tenant_id = v_tenant and user_id = v_user;
+  if v_id is null or not (select is_active from app.memberships where id = v_id) then
+    perform app.assert_plan_limit(v_tenant, 'users');
+  end if;
+
+  insert into app.memberships (tenant_id, user_id, roles, created_by)
+  values (v_tenant, v_user, p_roles, auth.uid())
+  on conflict (tenant_id, user_id) do update set roles = excluded.roles, is_active = true
+  returning id into v_id;
+  return v_id;
+end
+$$;
+
+create or replace function api.admin_add_member(p_tenant uuid, p_email text, p_roles app.role[]) returns uuid
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid;
+  v_id   uuid;
+begin
+  perform app.require_platform_admin();
+  if not exists (select 1 from app.tenants where id = p_tenant) then
+    perform app.fail('tenant.not_found');
+  end if;
+  if coalesce(cardinality(p_roles), 0) = 0 then
+    perform app.fail('member.roles_required');
+  end if;
+  select id into v_user from auth.users where lower(email) = lower(trim(p_email));
+  if v_user is null then
+    perform app.fail('member.user_not_found');
+  end if;
+  perform app.assert_email_confirmed(v_user);
+
+  select id into v_id from app.memberships where tenant_id = p_tenant and user_id = v_user;
+  if v_id is null or not (select is_active from app.memberships where id = v_id) then
+    perform app.assert_plan_limit(p_tenant, 'users');
+  end if;
+
+  insert into app.memberships (tenant_id, user_id, roles, created_by)
+  values (p_tenant, v_user, p_roles, auth.uid())
+  on conflict (tenant_id, user_id) do update set roles = excluded.roles, is_active = true, is_support = false
+  returning id into v_id;
+  return v_id;
+end
+$$;
