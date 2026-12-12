@@ -17,7 +17,7 @@ import { useAuth } from '@/app/auth'
 import { isFloorOnly } from '@/lib/claims'
 import { Input } from '@/shared/ui/input'
 import { useToast } from '@/shared/ui/toast'
-import { useAddRework, useProfileNames, formatMinutes, runMinutes, useJobDetail, type JobDetail } from './api'
+import { useAddRework, useProfileNames, formatMinutes, runMinutes, useJobDetail, stepMachineName, type JobDetail } from './api'
 import { JobImages } from './job-images'
 import { StepNote } from './step-note'
 import { StepChat, StepChatButton } from './step-chat'
@@ -149,7 +149,12 @@ export function JobPage({ jobId, embedded = false, focusStepId, openChatStepId }
                         {t('plan.rework')}
                       </span>
                     )}
-                    {s.machine_id && <span className="text-sm text-muted">· {machineName.get(s.machine_id)}</span>}
+                    {s.machine_id && (
+                      <span className="text-sm text-muted"
+                        title={s.machine_snapshot ? t('job.machineAtFinish', { code: s.machine_snapshot.code, cap: Number(s.machine_snapshot.max_cap_per_hour).toLocaleString() }) : undefined}>
+                        · {stepMachineName(s, machineName)}
+                      </span>
+                    )}
                     {s.id === highlightId && <span className="ml-auto rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-brand-fg">{t('job.thisStep')}</span>}
                     <span className={cn('rounded-full bg-surface-2 px-2 py-0.5 text-xs', s.id !== highlightId && 'ml-auto')}>{t(`stepStatus.${s.status}`)}</span>
                     {hasChat(s) && (
@@ -312,7 +317,7 @@ export function JobTicketPage({ jobId }: { jobId: string }) {
             <div className="min-w-0 text-sm">
               <p className="text-xs">{t('board.stage', { n: s.seq })}</p>
               <p className="text-base font-bold">{processName.get(s.process_id)}</p>
-              {s.machine_id && <p>{machineName.get(s.machine_id)}</p>}
+              {s.machine_id && <p>{stepMachineName(s, machineName)}</p>}
               <p className="tabular">{Number(s.planned_qty).toLocaleString()} · n-up {s.n_up}</p>
               <p className="mt-1 text-[11px]">{t('job.scan')}</p>
             </div>

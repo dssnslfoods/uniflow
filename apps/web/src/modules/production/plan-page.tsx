@@ -607,7 +607,13 @@ function JobCard({ job, lines, approvals, canPlan, onDirty }: CardProps) {
                   {flowEdit && isLocked(r) && <Lock className="ml-1.5 inline size-3.5 text-muted" aria-label={t('plan.lockedStep')} />}
                 </span>
 
-                {options.length > 0 && (
+                {r.status === 'done' && r.machine_id ? (
+                  // Finished work keeps the machine as it was when the step finished (owner, 2026-12-12).
+                  <span className="text-xs text-muted">
+                    {r.machine_snapshot?.name ?? machineById.get(r.machine_id)?.name}
+                    {rowEditable && <span className="ml-1.5">· {t('plan.doneMachineLocked')}</span>}
+                  </span>
+                ) : options.length > 0 && (
                   // A running step keeps its machine: pause it first (owner, 2026-12-12).
                   rowEditable && !(flowEdit && r.status === 'in_progress') ? (
                     <Select aria-label={t('plan.machine')} className={cn('h-8 w-44 text-xs', needsMachine && 'border-status-paused')}

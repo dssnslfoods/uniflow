@@ -24,6 +24,28 @@ export type JobStep = {
   outsource_note: string | null
   status?: StepStatus
   is_rework?: boolean
+  machine_snapshot?: MachineSnapshot | null   // set by the database when the step finishes
+}
+
+// The machine as it was when a step finished. Later edits or deletion of the machine leave it as is.
+export type MachineSnapshot = {
+  id: string
+  code: string
+  name: string
+  machine_type: string | null
+  capacity_unit: string
+  max_cap_per_hour: number
+  setup_min: number
+  efficiency_pct: number
+  makeready_waste_units: number
+  crew_size: number
+  taken_at: string
+}
+
+// Name to show for a step's machine: the snapshot for finished work, else today's machine.
+export function stepMachineName(step: Pick<JobStep, 'machine_id' | 'machine_snapshot'>, live: Map<string, string>) {
+  if (step.machine_snapshot) return step.machine_snapshot.name
+  return step.machine_id ? live.get(step.machine_id) : undefined
 }
 
 export type JobLine = { sales_order_item_id: string; qty: number }
@@ -63,7 +85,7 @@ export type Approval = {
 const jobSelect =
   'id, job_no, sales_order_id, title, qty, status, due_date, workflow_version, created_at, ' +
   'lines:job_order_items(sales_order_item_id, qty), ' +
-  'steps:job_steps(id, seq, process_id, step_type, machine_id, planned_qty, n_up, passes, est_minutes, note, outsourced, vendor_id, outsource_note, status, is_rework)'
+  'steps:job_steps(id, seq, process_id, step_type, machine_id, planned_qty, n_up, passes, est_minutes, note, outsourced, vendor_id, outsource_note, status, is_rework, machine_snapshot)'
 
 export function useOrderJobs(orderId: string) {
   const key = useTenantKey('jobs', orderId)
@@ -491,7 +513,7 @@ export function useJobDetail(jobId: string) {
               'order:sales_orders(id, doc_no, customer_po_no, customer:customers(name), items:sales_order_items(id, line_no, description, qty)), ' +
               'lines:job_order_items(sales_order_item_id, qty), ' +
               'steps:job_steps(id, seq, process_id, step_type, machine_id, planned_qty, n_up, passes, est_minutes, note, status, ' +
-              'planned_start, planned_end, actual_start, actual_end, good_qty, waste_qty, run_minutes, resumed_at, is_rework, rework_reason)',
+              'planned_start, planned_end, actual_start, actual_end, good_qty, waste_qty, run_minutes, resumed_at, is_rework, rework_reason, machine_snapshot)',
           )
           .eq('id', jobId)
           .order('seq', { referencedTable: 'job_steps' })

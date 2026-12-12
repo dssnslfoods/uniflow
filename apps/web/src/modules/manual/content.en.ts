@@ -408,7 +408,7 @@ export const contentEn: ManualText = {
         ],
       },
       { p: 'Use the status selector to set [[status.maintenance]] when a machine should take no new work. For a sudden breakdown use [[floor.reportDown]] on the shop floor instead, so the queue shifts and downtime is recorded.' },
-      { p: 'Use [[machines.archive]] rather than deleting a machine you no longer use; its history stays and you can undo at once. Costs are visible only to [[role.admin]], [[role.manager]] and [[role.executive]].' },
+      { p: 'You can edit the details of a machine at any time and [[machines.archive]] one you no longer use. Finished work still shows the machine name and details as they were when it ran, you can undo at once, and the code can go to a new machine. Move queued work off a machine before deleting it. Costs are visible only to [[role.admin]], [[role.manager]] and [[role.executive]].' },
     ],
   },
   templates: {
