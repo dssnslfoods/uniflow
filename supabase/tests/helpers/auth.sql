@@ -22,8 +22,9 @@ declare v_id uuid;
 begin
   select id into v_id from auth.users where email = p_email;
   if v_id is null then
-    insert into auth.users (email, raw_user_meta_data)
-    values (p_email, jsonb_build_object('full_name', split_part(p_email, '@', 1)))
+    -- Confirmed, like every account that can sign in when "Confirm email" is on.
+    insert into auth.users (email, raw_user_meta_data, email_confirmed_at)
+    values (p_email, jsonb_build_object('full_name', split_part(p_email, '@', 1)), now())
     returning id into v_id;
   end if;
   return v_id;

@@ -104,7 +104,10 @@ export function TemplatesPage() {
               </button>
             ))}
           </nav>
-          {selected ? (
+          {selected && selected !== 'new' && !current ? (
+            // Just created: wait for the list to include it, or the editor opens as a blank new form.
+            <ListSkeleton rows={4} />
+          ) : selected ? (
             <TemplateEditor
               key={selected}
               template={current}

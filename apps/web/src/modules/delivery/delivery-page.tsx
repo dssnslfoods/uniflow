@@ -180,7 +180,7 @@ function CreateDrawer({ jobs, onClose }: { jobs: DeliverableJob[]; onClose: () =
                 <span className="block truncate font-medium">{j.job_no} {j.title}</span>
                 <span className="text-xs text-muted">{t('delivery.remaining', { n: deliverable(j).toLocaleString() })}</span>
               </span>
-              <Input type="number" min={0} max={deliverable(j)} aria-label={t('delivery.qty')} className="tabular h-9 w-28 text-right"
+              <Input type="number" min={0} step="any" max={deliverable(j)} aria-label={t('delivery.qty')} className="tabular h-9 w-28 text-right"
                 value={qty[j.id]} onChange={(e) => setQty((q) => ({ ...q, [j.id]: e.target.value }))} />
             </li>
           ))}

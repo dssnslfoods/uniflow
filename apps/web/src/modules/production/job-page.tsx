@@ -21,7 +21,7 @@ import { useAddRework, useProfileNames, formatMinutes, runMinutes, useJobDetail,
 import { JobImages } from './job-images'
 import { StepNote } from './step-note'
 import { StepChat, StepChatButton } from './step-chat'
-import { CHAT_UNRELEASED_JOB, useStepMessageCounts } from './step-chat-api'
+import { useStepMessageCounts } from './step-chat-api'
 import { JobMaterialsIssue } from '../inventory/job-materials'
 import { JobStatusPill } from './job-status'
 import { DocFlow } from './doc-flow'
@@ -76,8 +76,8 @@ export function JobPage({ jobId, embedded = false, focusStepId, openChatStepId }
     return next
   })
   // Counts also find old threads on a step whose process is no longer a design one (still readable).
-  const chatReleased = !!detail.data && !CHAT_UNRELEASED_JOB.includes(detail.data.job.status)
-  const chatCounts = useStepMessageCounts(jobId, chatReleased)
+  // Read in every status: a job waiting for re-approval keeps its threads (posting is still blocked).
+  const chatCounts = useStepMessageCounts(jobId, !!detail.data)
   const hasChat = (s: { id?: string; step_type: string }) => s.step_type === 'design' || (chatCounts.data?.get(s.id!)?.count ?? 0) > 0
   // Bring the highlighted step into view each time a job opens.
   const loaded = !!detail.data

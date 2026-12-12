@@ -210,12 +210,9 @@ export function useSaveShifts() {
   const invalidate = useInvalidateCalendar()
   return useMutation({
     mutationFn: async ({ calendarId, shifts }: { calendarId: string; shifts: Shift[] }) => {
-      const { error: delError } = await db().from('calendar_shifts').delete().eq('calendar_id', calendarId)
-      if (delError) throw delError
-      if (shifts.length) {
-        const { error } = await db().from('calendar_shifts').insert(shifts.map((s) => ({ ...s, calendar_id: calendarId })))
-        if (error) throw error
-      }
+      // One transaction: a refused shift (e.g. ending before it starts) no longer leaves the calendar empty.
+      const { error } = await rpc().rpc('replace_shifts', { p_calendar: calendarId, p_shifts: shifts })
+      if (error) throw error
     },
     onSettled: invalidate,
   })

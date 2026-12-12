@@ -39,8 +39,10 @@ export function StepChat({ stepId, jobId, jobStatus, stepType, big, className }:
   const { t } = useTranslation()
   const released = !CHAT_UNRELEASED_JOB.includes(jobStatus)
   const canPost = stepType === 'design' && CHAT_OPEN_JOB.includes(jobStatus)
-  // Before approval the steps are replaced on every plan save, so there is no thread to read yet.
-  const messages = useStepMessages(released ? stepId : null)
+  // Posting waits for approval, but a thread that already exists stays readable: a re-flow sends a
+  // released job back to pending approval (or planning) and keeps its steps and their chat.
+  const messages = useStepMessages(stepId)
+  const showThread = released || (messages.data?.length ?? 0) > 0
 
   const notice = !released ? t('stepChat.notReleased')
     : jobStatus === 'completed' || jobStatus === 'cancelled' ? t('stepChat.closed')
@@ -49,7 +51,7 @@ export function StepChat({ stepId, jobId, jobStatus, stepType, big, className }:
 
   return (
     <div className={cn('flex flex-col gap-2', big ? 'text-base' : 'text-sm', className)}>
-      {released && (
+      {showThread && (
         messages.isLoading ? <ListSkeleton rows={2} />
         : messages.error ? (
           <div className="flex flex-col items-start gap-2">

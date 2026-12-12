@@ -378,6 +378,13 @@ function JobCard({ job, lines, approvals, canPlan, onDirty }: CardProps) {
   const [rows, setRows] = useState<Row[]>(() => toRows(job.steps))
   const [dirty, setDirtyLocal] = useState(false)
 
+  // After a save the server gives new steps their ids (needed for notes): reload the rows once the
+  // card is clean again, or when the saved step list changes while the planner is not editing.
+  const stepIds = job.steps.map((s) => s.id).join(',')
+  useEffect(() => {
+    if (!dirty) setRows(toRows(job.steps))
+  }, [stepIds, dirty]) // job.steps itself is a new array on every refetch
+
   useEffect(() => onDirty(job.id, dirty), [dirty, job.id, onDirty])
   useEffect(() => () => onDirty(job.id, false), [job.id, onDirty])
 
@@ -601,14 +608,18 @@ function JobCard({ job, lines, approvals, canPlan, onDirty }: CardProps) {
                 </span>
 
                 {options.length > 0 && (
-                  rowEditable ? (
+                  // A running step keeps its machine: pause it first (owner, 2026-12-12).
+                  rowEditable && !(flowEdit && r.status === 'in_progress') ? (
                     <Select aria-label={t('plan.machine')} className={cn('h-8 w-44 text-xs', needsMachine && 'border-status-paused')}
                       value={r.machine_id ?? ''} onChange={(e) => update(i, { machine_id: e.target.value || null })}>
                       <option value="">{t('plan.noMachine')}</option>
                       {options.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </Select>
                   ) : (
-                    <span className="text-xs text-muted">{r.machine_id ? machineById.get(r.machine_id)?.name : t('plan.noMachine')}</span>
+                    <span className="text-xs text-muted" title={rowEditable ? t('plan.runningMachineLocked') : undefined}>
+                      {r.machine_id ? machineById.get(r.machine_id)?.name : t('plan.noMachine')}
+                      {rowEditable && <span className="ml-1.5">· {t('plan.runningMachineLocked')}</span>}
+                    </span>
                   )
                 )}
 

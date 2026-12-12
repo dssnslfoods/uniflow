@@ -126,6 +126,14 @@ type SaveInput = {
   onCreated?: (id: string) => void
 }
 
+const MIME_EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+
+// Storage keys must be ASCII: take the extension from the MIME type, then from an ASCII file suffix.
+function fileExtension(file: File): string {
+  const suffix = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : ''
+  return MIME_EXT[file.type] ?? (/^[a-z0-9]{1,8}$/.test(suffix) ? suffix : 'pdf')
+}
+
 // Draft save: header → optional PO file → items (replaced; drafts have no downstream links yet).
 export function useSaveOrder() {
   const listKey = useTenantKey('sales_orders')
@@ -143,7 +151,7 @@ export function useSaveOrder() {
       if (!id) onCreated?.(orderId)
 
       if (file) {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'pdf'
+        const ext = fileExtension(file)
         // Storage keys must be ASCII; the tenant folder is enforced by storage RLS.
         const path = `${claims?.tenant_id}/${orderId}/po-${Date.now()}.${ext}`
         const { error: upError } = await supabase.storage.from(PO_BUCKET).upload(path, file, { contentType: file.type })
@@ -152,14 +160,12 @@ export function useSaveOrder() {
         if (pathError) throw pathError
       }
 
-      const { error: delError } = await db().from('sales_order_items').delete().eq('sales_order_id', orderId)
-      if (delError) throw delError
-      if (items.length) {
-        const { error: insError } = await db()
-          .from('sales_order_items')
-          .insert(items.map(({ id: _id, ...item }, i) => ({ ...item, line_no: i + 1, sales_order_id: orderId })))
-        if (insError) throw insError
-      }
+      // One transaction: a refused line no longer leaves the PO with no lines (line_no follows array order).
+      const { error: itemsError } = await rpc().rpc('replace_order_items', {
+        p_order: orderId,
+        p_items: items.map(({ id: _id, line_no: _no, ...item }) => item),
+      })
+      if (itemsError) throw itemsError
       return orderId
     },
     // Returned so mutateAsync resolves after the order is refetched: the saved file replaces the local one without a gap.

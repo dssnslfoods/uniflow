@@ -3,8 +3,8 @@
 // Without tenantId: the caller's current shop (caller must be its admin).
 // With tenantId: any shop (caller must be a platform admin).
 // The caller's own JWT is used for every permission check (api.add_member / api.admin_add_member
-// enforce roles and plan limits); the service role is used only to create the auth account
-// and send the invitation email.
+// enforce roles and plan limits); the service role is used only to create the auth account,
+// send the invitation email and stamp the new account as made by this shop.
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 
 const cors = {
@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
   // Check permission before any email goes out. The shop's name is read here (never taken from
   // the request) so the invitation email can name it.
   let shopName = ''
+  let tenantId = body.tenantId ?? ''
   if (body.tenantId) {
     const { error: consoleError } = await asCaller.schema('api').rpc('admin_list_members', { p_tenant: body.tenantId })
     if (consoleError) return reply(403, { code: consoleError.details ?? 'auth.forbidden', message: consoleError.message })
@@ -60,6 +61,7 @@ Deno.serve(async (req) => {
     const current = (tenants as { tenant_id: string; name: string; roles: string[]; is_current: boolean }[]).find((t) => t.is_current)
     if (!current?.roles.includes('admin')) return reply(403, { code: 'auth.forbidden' })
     shopName = current.name
+    tenantId = current.tenant_id
   }
 
   // A full plan must fail here: once the invitation is sent it cannot be taken back.
@@ -68,7 +70,7 @@ Deno.serve(async (req) => {
 
   // New address: create the account (with the given password, or by sending an invitation).
   // Existing account: just add it — its own password is never changed here.
-  const { error: createError } = withPassword
+  const { data: created, error: createError } = withPassword
     ? await admin.auth.admin.createUser({
         email,
         password,
@@ -84,6 +86,15 @@ Deno.serve(async (req) => {
     const code = (createError as { code?: string }).code
     if (code === 'weak_password') return reply(400, { code: 'auth.weak_password', message: createError.message })
     return reply(400, { code: withPassword ? 'member.create_failed' : 'member.invite_failed', message: createError.message })
+  }
+
+  // Stamp a login this shop just created, so the shop may later rename it or set its password
+  // (app.member_only_here). An existing login is never stamped: it belongs to its owner.
+  if (!createError && created?.user) {
+    const { error: stampError } = await admin.auth.admin.updateUserById(created.user.id, {
+      app_metadata: { managed_by_tenant: tenantId },
+    })
+    if (stampError) return reply(400, { code: 'member.add_failed', message: stampError.message })
   }
 
   const { data: membershipId, error: addError } = body.tenantId

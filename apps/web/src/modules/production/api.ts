@@ -131,9 +131,10 @@ function useInvalidatePlan() {
   const deliveriesKey = useTenantKey('deliveries')
   const stockKey = useTenantKey('stock')
   const floorSpecKey = useTenantKey('floor-spec')
+  const scanKey = useTenantKey('scan')
   return () =>
     Promise.all(
-      [jobsKey, coverageKey, approvalsKey, ordersKey, boardKey, loadKey, downKey, jobKey, outsourceKey, vendorKey, deliveriesKey, stockKey, floorSpecKey].map((queryKey) =>
+      [jobsKey, coverageKey, approvalsKey, ordersKey, boardKey, loadKey, downKey, jobKey, outsourceKey, vendorKey, deliveriesKey, stockKey, floorSpecKey, scanKey].map((queryKey) =>
         qc.invalidateQueries({ queryKey }),
       ),
     )
@@ -156,36 +157,24 @@ export function useCreateJob() {
   })
 }
 
-// Planning edits write tables directly; the DB guard rejects them once a job is submitted.
+// Planning save in one transaction (api.save_job_plan, SECURITY INVOKER so RLS and the planning guard
+// still apply). Existing steps are updated by id, so notes and chat stay attached to them.
 export function useSaveJob() {
   const invalidate = useInvalidatePlan()
   return useMutation({
     mutationFn: async ({ job, title, lines, steps }: { job: Job; title: string; lines: JobLine[]; steps: JobStep[] }) => {
       const qty = lines.reduce((s, l) => s + l.qty, 0) || job.qty
-      const { error } = await db().from('jobs').update({ title, qty }).eq('id', job.id)
+      const { error } = await rpc().rpc('save_job_plan', {
+        p_job: job.id,
+        p_title: title,
+        p_qty: qty,
+        p_lines: lines.filter((l) => l.qty > 0),
+        p_steps: steps.map(({ id, seq, process_id, step_type, machine_id, planned_qty, n_up, passes, note, outsourced, vendor_id, outsource_note }) => ({
+          id: id ?? null, seq, process_id, step_type, machine_id: outsourced ? null : machine_id, planned_qty, n_up, passes, note,
+          outsourced, vendor_id: outsourced ? vendor_id : null, outsource_note: outsourced ? outsource_note : null,
+        })),
+      })
       if (error) throw error
-
-      const { error: delLines } = await db().from('job_order_items').delete().eq('job_id', job.id)
-      if (delLines) throw delLines
-      const keep = lines.filter((l) => l.qty > 0)
-      if (keep.length) {
-        const { error: insLines } = await db().from('job_order_items').insert(keep.map((l) => ({ ...l, job_id: job.id })))
-        if (insLines) throw insLines
-      }
-
-      const { error: delSteps } = await db().from('job_steps').delete().eq('job_id', job.id)
-      if (delSteps) throw delSteps
-      if (steps.length) {
-        const { error: insSteps } = await db()
-          .from('job_steps')
-          .insert(
-            steps.map(({ seq, process_id, step_type, machine_id, planned_qty, n_up, passes, note, outsourced, vendor_id, outsource_note }) => ({
-              job_id: job.id, seq, process_id, step_type, machine_id: outsourced ? null : machine_id, planned_qty, n_up, passes, note,
-              outsourced, vendor_id: outsourced ? vendor_id : null, outsource_note: outsourced ? outsource_note : null,
-            })),
-          )
-        if (insSteps) throw insSteps
-      }
     },
     onSettled: invalidate,
   })

@@ -17,6 +17,9 @@ select tests.member((select tenant_a from t_ctx), tests.user('staff@a.test'), '{
        (select id from app.memberships where user_id = tests.user('other@b.test')) as other_b;
 select tests.member((select tenant_b from t_ctx), tests.user('shared@x.test'), '{staff}');
 grant select on t_m to public;
+-- Shop A made these logins itself (invite-member stamps them); the shared one also joined shop B.
+update auth.users set raw_app_meta_data = jsonb_build_object('managed_by_tenant', (select tenant_a from t_ctx))
+where email in ('staff@a.test', 'shared@x.test');
 
 select tests.login(tests.user('admin@a.test'));
 select is((select only_here from api.list_members() where email = 'staff@a.test'), true, 'a shop-only account is flagged');

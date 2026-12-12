@@ -301,7 +301,8 @@ function MemberDrawer({ member, isAdmin, isSelf, onClose }: { member: Member; is
           <p className="mb-1 text-[13px] font-medium">{t('settings.machines')}</p>
           <p className="mb-2 text-xs text-muted">{t('settings.machinesHint')}</p>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('settings.machines')}>
-            {(machines.data ?? []).map((m) => {
+            {/* Retired machines cannot take operators (api.assign_operator); keep the current one visible. */}
+            {(machines.data ?? []).filter((m) => m.status !== 'inactive' || m.id === member.machine_ids[0]).map((m) => {
               const on = machineId === m.id
               return (
                 <button
