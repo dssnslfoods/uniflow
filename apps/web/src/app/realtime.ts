@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from './auth'
 
 // Everything a board change can affect; refetched together.
-const keys = ['board', 'machine-load', 'downtimes', 'job', 'jobs', 'dashboard', 'notifications', 'outsource', 'vendor-performance', 'stock']
+const keys = ['board', 'machine-load', 'downtimes', 'job', 'jobs', 'dashboard', 'notifications', 'outsource', 'vendor-performance', 'stock', 'scan']
 // Tables whose change needs only a few keys refetched.
 const narrow: Record<string, string[]> = { job_step_messages: ['step-chat', 'notifications'] }
 

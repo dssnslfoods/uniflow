@@ -261,7 +261,7 @@ function OrderEditor({ order }: { order: Order | null }) {
           )}
           {order?.status === 'confirmed' && canManage && (
             <>
-              <Button variant="secondary" onClick={() => reopen.mutate({ id: order.id })} loading={reopen.isPending}>
+              <Button variant="secondary" onClick={() => reopen.mutate({ id: order.id }, { onError: (err) => toast({ tone: 'error', message: errorMessage(err) }) })} loading={reopen.isPending}>
                 {t('orders.reopen')}
               </Button>
               <Button variant="ghost" onClick={onCancelOrder}>{t('orders.cancelOrder')}</Button>

@@ -185,7 +185,8 @@ export function MachinesPage() {
           processes={processes.data ?? []}
           processIds={editing === 'new' ? [] : processesOf(editing.id)}
           cost={editing === 'new' ? 0 : costs.data?.get(editing.id) ?? 0}
-          showCost={canEdit}
+          // Until costs load, hide the field and send null (= leave unchanged) instead of saving 0.
+          showCost={canEdit && !!costs.data}
           saving={save.isPending}
           error={save.error ? errorMessage(save.error) : null}
           onClose={() => {

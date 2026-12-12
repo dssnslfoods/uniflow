@@ -71,10 +71,12 @@ export function useSaveTemplate() {
       }
       return templateId
     },
-    onSettled: (templateId) => {
-      qc.invalidateQueries({ queryKey: templatesKey })
-      qc.invalidateQueries({ queryKey: ['workflow_template_steps'], predicate: (q) => q.queryKey.includes(templateId) })
-    },
+    // Returned so onSuccess runs after the list holds the new template.
+    onSettled: (templateId) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: templatesKey }),
+        qc.invalidateQueries({ queryKey: ['workflow_template_steps'], predicate: (q) => q.queryKey.includes(templateId) }),
+      ]),
   })
 }
 

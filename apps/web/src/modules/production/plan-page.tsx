@@ -378,6 +378,13 @@ function JobCard({ job, lines, approvals, canPlan, onDirty }: CardProps) {
   const [rows, setRows] = useState<Row[]>(() => toRows(job.steps))
   const [dirty, setDirtyLocal] = useState(false)
 
+  // After a save the server gives new steps their ids (needed for notes): reload the rows once the
+  // card is clean again, or when the saved step list changes while the planner is not editing.
+  const stepIds = job.steps.map((s) => s.id).join(',')
+  useEffect(() => {
+    if (!dirty) setRows(toRows(job.steps))
+  }, [stepIds, dirty]) // job.steps itself is a new array on every refetch
+
   useEffect(() => onDirty(job.id, dirty), [dirty, job.id, onDirty])
   useEffect(() => () => onDirty(job.id, false), [job.id, onDirty])
 

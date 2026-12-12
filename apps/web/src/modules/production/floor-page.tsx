@@ -84,10 +84,13 @@ export function FloorPage({ focusStepId }: { focusStepId?: string }) {
   const [scanOpen, setScanOpen] = useState(true)
   useEffect(() => setScanOpen(true), [focusStepId])
 
-  // A scanned job ticket opens the machine of that step.
+  // A scanned job ticket opens the machine of that step. Keyed on the step and its machine, not the
+  // object: every board refetch makes a new one, which would snap the operator back to this tab.
+  const focusId = focus?.id
+  const focusMachine = focus ? (focus.machine_id ?? MANUAL) : null
   useEffect(() => {
-    if (focus) setMachine(focus.machine_id ?? MANUAL)
-  }, [focus])
+    if (focusId && focusMachine) setMachine(focusMachine)
+  }, [focusId, focusMachine])
 
   // …then brings the scanned card into view once (the queue can be long on a phone).
   const [scrolledTo, setScrolledTo] = useState<string | null>(null)

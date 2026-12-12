@@ -123,6 +123,17 @@ function ReceiveDrawer({ row, onClose }: { row: StockRow; onClose: () => void })
   const [note, setNote] = useState('')
   const inPurchase = unit !== row.uom
 
+  // The cost is per the chosen unit: convert it with the unit, or a per-ream price is saved per sheet.
+  function changeUnit(next: string) {
+    if (next === unit) return
+    const c = Number(cost)
+    if (cost !== '' && Number.isFinite(c)) {
+      const perStock = unit === row.uom ? c : c / factor
+      setCost(String(Number((next === row.uom ? perStock : perStock * factor).toFixed(4))))
+    }
+    setUnit(next)
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     // Stock is kept in the stock unit; purchase units convert by the material's factor.
@@ -148,7 +159,7 @@ function ReceiveDrawer({ row, onClose }: { row: StockRow; onClose: () => void })
           <Field label={t('inventory.qty')}>{(id) => <Input id={id} type="number" min={0} step="any" required autoFocus value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
           <Field label={t('inventory.inUnit')}>
             {(id) => (
-              <Select id={id} value={unit} onChange={(e) => setUnit(e.target.value)} disabled={units.length === 1}>
+              <Select id={id} value={unit} onChange={(e) => changeUnit(e.target.value)} disabled={units.length === 1}>
                 {units.map((u) => <option key={u} value={u}>{u}</option>)}
               </Select>
             )}

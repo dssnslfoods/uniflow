@@ -1110,7 +1110,9 @@ const th = {
       coverage_incomplete: 'ยังจับคู่รายการ PO ไม่ครบ',
       nothing_to_submit: 'ไม่มี Job ที่รอส่ง',
       job_without_steps: 'ทุก Job ต้องมีอย่างน้อย 1 ขั้นตอน',
+      unknown_limit: 'ไม่รู้จักขีดจำกัดของแพ็กเกจนี้',
     },
+    report: { bad_period: 'ช่วงวันที่ไม่ถูกต้อง', period_too_long: 'เลือกช่วงวันที่ยาวเกินไป' },
     tenant: { suspended: 'โรงพิมพ์ของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ให้บริการ Uniflow', name_required: 'กรุณาใส่ชื่อโรงพิมพ์', not_member: 'คุณไม่ได้เป็นสมาชิกของโรงพิมพ์นี้', not_found: 'ไม่พบโรงพิมพ์', unknown_plan: 'ไม่พบแพ็กเกจนี้' },
     member: {
       user_not_found: 'ไม่พบผู้ใช้อีเมลนี้ ให้เขาสร้างบัญชีก่อน',
@@ -1124,6 +1126,7 @@ const th = {
       invalid_email: 'อีเมลไม่ถูกต้อง',
       invite_failed: 'ส่งคำเชิญไม่สำเร็จ',
       create_failed: 'สร้างบัญชีไม่สำเร็จ',
+      add_failed: 'เพิ่มสมาชิกไม่สำเร็จ',
     },
     machine: { not_found: 'ไม่พบเครื่องจักร', has_queue: 'เครื่องนี้ยังมีงานค้างในคิว ย้ายงานไปเครื่องอื่นก่อนเลิกใช้งาน' },
     order: {
@@ -2361,7 +2364,9 @@ const en: typeof th = {
       coverage_incomplete: 'Some PO quantities are not matched yet',
       nothing_to_submit: 'No jobs waiting to be submitted',
       job_without_steps: 'Every job needs at least one step',
+      unknown_limit: 'Unknown plan limit',
     },
+    report: { bad_period: 'Invalid date range', period_too_long: 'The date range is too long' },
     tenant: { suspended: 'Your print shop is suspended. Please contact Uniflow support.', name_required: 'Enter a shop name', not_member: "You're not a member of this shop", not_found: 'Print shop not found', unknown_plan: 'Unknown plan' },
     member: {
       user_not_found: 'No user with this email. Ask them to sign up first.',
@@ -2375,6 +2380,7 @@ const en: typeof th = {
       invalid_email: 'Invalid email address',
       invite_failed: 'Could not send the invitation',
       create_failed: 'Could not create the account',
+      add_failed: 'Could not add the member',
     },
     machine: { not_found: 'Machine not found', has_queue: 'This machine still has queued work. Move it to another machine first.' },
     order: {
