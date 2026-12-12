@@ -293,3 +293,25 @@ as $$
      and not exists (select 1 from app.platform_admins where user_id = p_user)
 $$;
 revoke execute on function app.member_only_here(uuid, uuid) from public;
+
+-- 9. Owner decision 2026-12-12: a running step keeps its machine. Production logs stamp the step's
+--    machine at each action, so moving a step mid-run splits one run across two machines (start on
+--    A, pause/complete on B) and leaves machine A's queue without the job its operator is running.
+--    Pause first; paused, done, skipped and failed steps can still move (decision of 2026-12-10).
+--    A trigger covers every path (edit_workflow today, anything later) without copying the RPC.
+create or replace function app.job_steps_running_keeps_machine() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.status = 'in_progress' and new.machine_id is distinct from old.machine_id then
+    perform app.fail('workflow.running_step_machine');
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists job_steps_running_keeps_machine on app.job_steps;
+create trigger job_steps_running_keeps_machine
+  before update of machine_id on app.job_steps
+  for each row execute function app.job_steps_running_keeps_machine();

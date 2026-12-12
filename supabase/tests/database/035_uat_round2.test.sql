@@ -2,7 +2,7 @@
 -- PO status after a job is cancelled, reopening a PO whose jobs were cancelled, platform admins.
 begin;
 \ir ../helpers/auth.sql
-select plan(24);
+select plan(27);
 
 create temp table t_ctx as select tests.tenant(tests.user('owner@u.test'), 'U') as tenant_u;
 grant select on t_ctx to public;
@@ -146,6 +146,40 @@ grant select on t_pa to public;
 select tests.login(tests.user('owner@u.test'));
 select throws_ok($$ select api.assert_can_set_password((select m from t_pa)) $$, 'P0001', 'member.shared_account',
                  'cannot set a platform admin''s password');
+
+-- ---- 7. A running step keeps its machine until paused (owner, 2026-12-12) ----
+reset role;
+-- A second digital press, so the label job's ready DIGITAL step has somewhere else to go.
+insert into app.machines (tenant_id, code, name, machine_type, capacity_unit, max_cap_per_hour, setup_min, efficiency_pct, calendar_id)
+select m.tenant_id, 'DIGI-UAT', 'ดิจิทัลเครื่องสำรอง', m.machine_type, m.capacity_unit, m.max_cap_per_hour, m.setup_min, m.efficiency_pct, m.calendar_id
+from app.machines m where m.id = (tests.step('ฉลากขวดครีม', 'DIGITAL')).machine_id;
+insert into app.machine_processes (tenant_id, machine_id, process_id)
+select m.tenant_id, m.id, (tests.step('ฉลากขวดครีม', 'DIGITAL')).process_id
+from app.machines m where m.code = 'DIGI-UAT' and m.tenant_id = (select tenant_u from t_ctx);
+create temp table t_mv as
+select s.id as step_id, s.job_id, m.id as alt_machine
+from app.job_steps s, app.machines m
+where s.id = (tests.step('ฉลากขวดครีม', 'DIGITAL')).id and m.code = 'DIGI-UAT' and m.tenant_id = (select tenant_u from t_ctx);
+grant select on t_mv to public;
+create function tests.flow_with_machine(p_job uuid, p_step uuid, p_machine uuid) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('id', s.id, 'seq', s.seq, 'process_id', s.process_id,
+                                      'machine_id', case when s.id = p_step then p_machine else s.machine_id end,
+                                      'planned_qty', s.planned_qty, 'n_up', s.n_up, 'passes', s.passes,
+                                      'outsourced', s.outsourced, 'vendor_id', s.vendor_id) order by s.seq, s.id)
+  from app.job_steps s where s.job_id = p_job
+$$;
+grant execute on function tests.flow_with_machine(uuid, uuid, uuid) to authenticated;
+select tests.login(tests.user('sup@u.test'));
+select api.start_step((select step_id from t_mv));
+select throws_ok($$ select api.edit_workflow((select job_id from t_mv), tests.flow_with_machine((select job_id from t_mv),
+                    (select step_id from t_mv), (select alt_machine from t_mv)), 'ย้ายเครื่อง') $$,
+                 'P0001', 'workflow.running_step_machine', 'a running step cannot move to another machine');
+select api.pause_step((select step_id from t_mv), 'ย้ายเครื่อง');
+select lives_ok($$ select api.edit_workflow((select job_id from t_mv), tests.flow_with_machine((select job_id from t_mv),
+                   (select step_id from t_mv), (select alt_machine from t_mv)), 'ย้ายเครื่อง') $$,
+                'a paused step can move to another machine');
+select is((select machine_id from app.job_steps where id = (select step_id from t_mv)), (select alt_machine from t_mv),
+          'the paused step is on the new machine');
 
 select * from finish();
 rollback;

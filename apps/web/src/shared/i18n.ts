@@ -360,6 +360,7 @@ const th = {
     reflowReason: 'เหตุผลที่แก้ Flow (ผู้อนุมัติจะเห็น)',
     reflowSubmitted: 'ส่ง Flow ใหม่ไปรออนุมัติแล้ว',
     lockedStep: 'เริ่มแล้ว — ลบหรือเปลี่ยนชนิดขั้นตอนไม่ได้',
+    runningMachineLocked: 'กำลังเดิน พักก่อนจึงย้ายเครื่องได้',
     rework: 'แก้งาน',
   },
   jobStatus: {
@@ -1222,6 +1223,7 @@ const th = {
       not_editable: 'แก้ Flow ของ Job สถานะนี้ไม่ได้',
       locked_step_removed: 'ลบขั้นตอนที่เริ่มแล้วไม่ได้',
       locked_step_changed: 'ขั้นตอนที่เริ่มแล้วเปลี่ยนชนิดขั้นตอนหรือการส่งข้างนอกไม่ได้',
+      running_step_machine: 'ขั้นตอนนี้กำลังเดินอยู่ กดพักก่อนจึงจะย้ายไปเครื่องอื่นได้',
     },
     rework: { source_not_finished: 'เพิ่มแก้งานได้เฉพาะขั้นตอนที่เสร็จแล้ว' },
     outsource: {
@@ -1614,6 +1616,7 @@ const en: typeof th = {
     reflowReason: 'Why does the flow change? (the approver sees this)',
     reflowSubmitted: 'New flow submitted for approval',
     lockedStep: "Started — can't be removed or change process",
+    runningMachineLocked: 'Running, pause it to change machine',
     rework: 'Rework',
   },
   jobStatus: {
@@ -2476,6 +2479,7 @@ const en: typeof th = {
       not_editable: "This job's flow can't be edited in its current status",
       locked_step_removed: "Started steps can't be removed",
       locked_step_changed: "Started steps can't change their process or outsourcing",
+      running_step_machine: 'This step is running. Pause it before moving it to another machine.',
     },
     rework: { source_not_finished: 'Rework can only follow a finished step' },
     outsource: {
