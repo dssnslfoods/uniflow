@@ -184,7 +184,7 @@ select is((select machine_id from app.job_steps where id = (select step_id from 
 -- ---- 8. No account takeover through the member screens (owner, 2026-12-12) ----
 reset role;
 -- outside@: signed up on their own. made@: a login shop U created (stamped by invite-member).
--- pre@: someone registered this address but never confirmed it.
+-- pre@: an account whose email was never confirmed.
 select tests.user('outside@u.test'), tests.user('made@u.test');
 update auth.users set raw_app_meta_data = jsonb_build_object('managed_by_tenant', (select tenant_u from t_ctx))
 where id = tests.user('made@u.test');
@@ -202,8 +202,8 @@ select throws_ok($$ select api.set_member_name((select membership_id from api.li
                  'P0001', 'member.shared_account', 'cannot rename a login the shop did not create');
 select is(api.assert_can_set_password((select membership_id from api.list_members() where email = 'made@u.test')),
           (select id from t_made), 'can set the password of a login the shop created');
-select throws_ok($$ select api.add_member('pre@u.test', '{staff}') $$, 'P0001', 'member.unconfirmed_account',
-                 'an unconfirmed account cannot join the shop');
+select lives_ok($$ select api.add_member('pre@u.test', '{staff}') $$,
+                 'an account with an unconfirmed email can still join the shop (owner, 2026-12-12)');
 
 select * from finish();
 rollback;
