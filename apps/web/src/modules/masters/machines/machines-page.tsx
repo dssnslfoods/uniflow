@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, Factory, Plus, Search } from 'lucide-react'
+import { Factory, Plus, Search, Trash2 } from 'lucide-react'
 import { useAuth } from '@/app/auth'
 import { errorMessage } from '@/lib/errors'
 import { Button } from '@/shared/ui/button'
@@ -166,7 +166,7 @@ export function MachinesPage() {
                   )}
                   {canEdit && (
                     <Button variant="ghost" size="sm" className="ml-auto" onClick={() => archiveMachine(m)}>
-                      <Archive className="size-3.5" aria-hidden />
+                      <Trash2 className="size-3.5" aria-hidden />
                       {t('machines.archive')}
                     </Button>
                   )}

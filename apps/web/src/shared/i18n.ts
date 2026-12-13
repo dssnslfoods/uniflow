@@ -120,8 +120,8 @@ const th = {
     cancel: 'ยกเลิก',
     date: 'วันที่',
     saved: 'บันทึกแล้ว',
-    archive: 'เลิกใช้งาน',
-    archived: 'เลิกใช้งานเครื่องแล้ว',
+    archive: 'ลบ',
+    archived: 'ลบเครื่องแล้ว งานที่จบไปแล้วยังเก็บรายละเอียดเครื่องเดิม',
     undo: 'เลิกทำ',
   },
   common: {
@@ -361,6 +361,7 @@ const th = {
     reflowSubmitted: 'ส่ง Flow ใหม่ไปรออนุมัติแล้ว',
     lockedStep: 'เริ่มแล้ว — ลบหรือเปลี่ยนชนิดขั้นตอนไม่ได้',
     runningMachineLocked: 'กำลังเดิน พักก่อนจึงย้ายเครื่องได้',
+    doneMachineLocked: 'จบแล้ว เก็บเครื่องตามตอนที่ทำ',
     rework: 'แก้งาน',
   },
   jobStatus: {
@@ -689,6 +690,7 @@ const th = {
   job: {
     flow: 'ขั้นตอนการผลิต',
     thisStep: 'ขั้นตอนนี้',
+    machineAtFinish: 'เครื่องตอนจบงาน: {{code}} · {{cap}} ต่อชั่วโมง',
     activity: 'ประวัติการทำงาน',
     progress: 'ความคืบหน้า {{p}}%',
     plannedFinish: 'คาดว่าเสร็จ {{d}}',
@@ -1130,7 +1132,7 @@ const th = {
       create_failed: 'สร้างบัญชีไม่สำเร็จ',
       add_failed: 'เพิ่มสมาชิกไม่สำเร็จ',
     },
-    machine: { not_found: 'ไม่พบเครื่องจักร', has_queue: 'เครื่องนี้ยังมีงานค้างในคิว ย้ายงานไปเครื่องอื่นก่อนเลิกใช้งาน' },
+    machine: { not_found: 'ไม่พบเครื่องจักร', has_queue: 'เครื่องนี้ยังมีงานค้างในคิว ย้ายงานไปเครื่องอื่นก่อนลบ' },
     order: {
       not_found: 'ไม่พบ PO',
       not_draft: 'PO นี้ยืนยันแล้ว แก้ไขไม่ได้',
@@ -1225,6 +1227,7 @@ const th = {
       locked_step_removed: 'ลบขั้นตอนที่เริ่มแล้วไม่ได้',
       locked_step_changed: 'ขั้นตอนที่เริ่มแล้วเปลี่ยนชนิดขั้นตอนหรือการส่งข้างนอกไม่ได้',
       running_step_machine: 'ขั้นตอนนี้กำลังเดินอยู่ กดพักก่อนจึงจะย้ายไปเครื่องอื่นได้',
+      done_step_machine: 'ขั้นตอนนี้จบแล้ว จึงเปลี่ยนเครื่องไม่ได้',
     },
     rework: { source_not_finished: 'เพิ่มแก้งานได้เฉพาะขั้นตอนที่เสร็จแล้ว' },
     outsource: {
@@ -1377,8 +1380,8 @@ const en: typeof th = {
     cancel: 'Cancel',
     date: 'Date',
     saved: 'Saved',
-    archive: 'Archive',
-    archived: 'Machine archived',
+    archive: 'Delete',
+    archived: 'Machine deleted. Finished work keeps its old details.',
     undo: 'Undo',
   },
   common: {
@@ -1618,6 +1621,7 @@ const en: typeof th = {
     reflowSubmitted: 'New flow submitted for approval',
     lockedStep: "Started — can't be removed or change process",
     runningMachineLocked: 'Running, pause it to change machine',
+    doneMachineLocked: 'Finished, keeps the machine it ran on',
     rework: 'Rework',
   },
   jobStatus: {
@@ -1946,6 +1950,7 @@ const en: typeof th = {
   job: {
     flow: 'Production flow',
     thisStep: 'This step',
+    machineAtFinish: 'Machine when finished: {{code}} · {{cap}} per hour',
     activity: 'Activity',
     progress: '{{p}}% done',
     plannedFinish: 'Expected finish {{d}}',
@@ -2387,7 +2392,7 @@ const en: typeof th = {
       create_failed: 'Could not create the account',
       add_failed: 'Could not add the member',
     },
-    machine: { not_found: 'Machine not found', has_queue: 'This machine still has queued work. Move it to another machine first.' },
+    machine: { not_found: 'Machine not found', has_queue: 'This machine still has queued work. Move it to another machine before deleting it.' },
     order: {
       not_found: 'PO not found',
       not_draft: 'This PO is confirmed and cannot be edited',
@@ -2482,6 +2487,7 @@ const en: typeof th = {
       locked_step_removed: "Started steps can't be removed",
       locked_step_changed: "Started steps can't change their process or outsourcing",
       running_step_machine: 'This step is running. Pause it before moving it to another machine.',
+      done_step_machine: 'This step is finished, so its machine cannot change.',
     },
     rework: { source_not_finished: 'Rework can only follow a finished step' },
     outsource: {
