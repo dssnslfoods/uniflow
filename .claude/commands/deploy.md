@@ -1,12 +1,11 @@
 ---
-description: Build แอปแล้ว deploy ขึ้น Firebase Hosting (uniflow-mrp.web.app)
+description: Deploy หน้าเว็บจาก main ล่าสุดบน GitHub ขึ้น Firebase Hosting (uniflow-mrp.web.app)
 ---
 
-Deploy หน้าเว็บ Uniflow:
+Deploy หน้าเว็บ Uniflow (อ่าน `AGENTS.md` ก่อน):
 
-1. `pnpm typecheck` ต้องผ่าน
-2. `pnpm build`
-3. `firebase deploy --only hosting --project uniflow-mrp`
+1. `git fetch --prune` แล้วบอกว่าจะ deploy commit ไหนของ `origin/main`
+2. ถ้ามีงานที่ยังไม่เข้า `main` ให้แจ้งว่างานนั้นจะไม่ขึ้นเว็บ
+3. `pnpm deploy:hosting` (ตั้ง `FIREBASE_ACCOUNT` ถ้าบัญชี Firebase ในเครื่องไม่ใช่เจ้าของโปรเจกต์) ห้ามรัน `firebase deploy` จาก working tree
 4. เปิด https://uniflow-mrp.web.app ใน Browser แท็บใหม่ ตรวจว่าโหลดได้และไม่มี error ใน console แล้วปิดแท็บ
-5. ถ้ามีการแก้โค้ดที่ยังไม่ commit ให้ถามก่อนว่าจะ commit ไหม
-6. รายงานผลเป็นภาษาไทย พร้อม URL
+5. รายงานผลเป็นภาษาไทย พร้อม commit และ URL

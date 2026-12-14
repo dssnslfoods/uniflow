@@ -11,6 +11,6 @@
     "db:test": "supabase test db",
     "db:test:local": "bash scripts/db-test-local.sh",
     "db:types": "supabase gen types typescript --local --schema app,api > apps/web/src/lib/database.types.ts",
-    "deploy:hosting": "pnpm build && firebase deploy --only hosting"
+    "deploy:hosting": "bash scripts/deploy-hosting.sh"
   }
 }
