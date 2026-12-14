@@ -29,4 +29,7 @@ the database and the live site in step. Project overview and setup: README.md.
 - Only with `pnpm deploy:hosting`. It builds the latest `origin/main` in a clean
   worktree and refuses if CI has not passed.
 - Never run `firebase deploy` from your working folder.
+- Before deploying, check what is live: https://uniflow-mrp.web.app/version.json
+  (commit and UTC time, written by `pnpm deploy:hosting`). A missing file means
+  someone deployed another way: tell the owner.
 - If a change needs a migration or function, deploy those before the web app.
