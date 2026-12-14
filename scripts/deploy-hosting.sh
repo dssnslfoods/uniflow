@@ -15,6 +15,8 @@ ROOT="$(git rev-parse --show-toplevel)"
 ENV_FILE="$ROOT/apps/web/.env.local"
 [ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE"; exit 1; }
 
+echo "Live now: $(curl -fsS --max-time 10 https://uniflow-mrp.web.app/version.json 2>/dev/null | grep '"commit"' || echo 'unknown (no version.json)')"
+
 git -C "$ROOT" fetch --quiet origin main
 SHA="$(git -C "$ROOT" rev-parse origin/main)"
 
@@ -31,6 +33,7 @@ cd "$TMP/main"
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm build
+printf '{\n  "commit": "%s",\n  "deployedAt": "%s"\n}\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > apps/web/dist/version.json
 
 git fetch --quiet origin main
 [ "$(git rev-parse origin/main)" = "$SHA" ] || { echo "origin/main moved during the build. Run again."; exit 1; }
