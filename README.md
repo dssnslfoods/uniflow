@@ -5,6 +5,8 @@ MRP สำหรับบริหารงานผลิตโรงพิม�
 - [docs/01-srs-analysis.md](docs/01-srs-analysis.md) — วิเคราะห์ SRS + Decision Log
 - [docs/02-system-design.md](docs/02-system-design.md) — สถาปัตยกรรม, Data model, กลไกหลัก, UX
 
+Working on this repo (people and AI agents): read [AGENTS.md](AGENTS.md) first.
+
 ## Stack
 
 | Layer | |
@@ -54,7 +56,7 @@ pnpm db:test:local
 Live: **https://uniflow-mrp.web.app** (Firebase project `uniflow-mrp`, see `.firebaserc`).
 
 ```bash
-pnpm deploy:hosting            # builds apps/web (with apps/web/.env.local) and deploys
+pnpm deploy:hosting            # builds the latest origin/main (with apps/web/.env.local) and deploys
 ```
 
 Supabase Auth must list the hosting domain: `site_url` / `additional_redirect_urls` in
@@ -70,10 +72,10 @@ Type `/` in Claude Code to pick one (definitions in `.claude/commands/`):
 | Command | Does |
 |---|---|
 | `/next` | What is done, what is pending, and 2–3 suggested next steps |
-| `/sprint [scope]` | Run the standard sprint flow: migration → tests → push → UI → deploy → commit |
+| `/sprint [scope]` | Run the standard sprint flow: migration → tests → UI → PR → merge → push → deploy |
 | `/db-test` | Migrations + pgTAP tests on a throwaway local PostgreSQL |
 | `/push-db` | Dry-run, test, then push migrations to the hosted project |
-| `/deploy` | Typecheck, build, deploy to Firebase Hosting, check the live site |
+| `/deploy` | Deploy the latest `main` to Firebase Hosting, check the live site |
 | `/status` | Git, migrations, live site and production data at a glance |
 | `/demo-reset [shop]` | Remove `DEMO-` POs and their jobs (asks before deleting) |
 
