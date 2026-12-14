@@ -10,6 +10,7 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:test:local": "bash scripts/db-test-local.sh",
+    "db:push": "bash scripts/push-db.sh",
     "db:types": "supabase gen types typescript --local --schema app,api > apps/web/src/lib/database.types.ts",
     "deploy:hosting": "bash scripts/deploy-hosting.sh"
   }

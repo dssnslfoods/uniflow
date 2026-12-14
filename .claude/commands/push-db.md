@@ -1,13 +1,13 @@
 ---
-description: ดู migration ที่ยังไม่ขึ้น แล้ว push ขึ้น Supabase project จริง
+description: ดู migration บน main ที่ยังไม่ขึ้น แล้ว push ขึ้น Supabase project จริง
 ---
 
 Push migration ของ Uniflow ขึ้น project จริง (ref `jsixbvqqkxgbcjpefybk`):
 
-1. `supabase db push --dry-run` แสดงรายการ migration ที่จะขึ้น ถ้าไม่มี ให้บอกว่าเป็นปัจจุบันแล้วและจบ
-2. รัน `/db-test` ก่อน ถ้าไม่ผ่าน ให้หยุดและรายงาน
-3. `supabase db push --yes`
-4. ยืนยันด้วย `supabase migration list` ว่าคอลัมน์ Local และ Remote ตรงกัน
+1. `pnpm db:push` (dry run จาก `origin/main`) แสดงรายการ migration ที่จะขึ้น ถ้าไม่มี ให้บอกว่าเป็นปัจจุบันแล้วและจบ
+2. ถ้า migration ที่ต้องการยังไม่เข้า `main` ให้เปิด PR และ merge ก่อน
+3. แสดงรายการให้เจ้าของดูและรออนุมัติ
+4. `pnpm db:push --apply` แล้วยืนยันว่าคอลัมน์ Local และ Remote ตรงกัน
 5. รายงานผลเป็นภาษาไทย
 
-ห้ามใช้ `supabase config push` ในคำสั่งนี้
+ห้ามรัน `supabase db push` จาก working tree และห้ามใช้ `supabase config push` ในคำสั่งนี้
