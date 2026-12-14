@@ -45,7 +45,7 @@ pnpm db:test:local
 
 ### Hosted Supabase project
 
-1. `supabase link --project-ref <ref>` then `supabase db push`
+1. `supabase link --project-ref <ref>` then `pnpm db:push` (dry run) and `pnpm db:push --apply`
 2. Dashboard → Authentication → Hooks → **Custom Access Token** → `public.custom_access_token_hook`
    (locally this is enabled in `supabase/config.toml`)
 3. Dashboard → API → Exposed schemas: add `app`, `api`
@@ -74,7 +74,7 @@ Type `/` in Claude Code to pick one (definitions in `.claude/commands/`):
 | `/next` | What is done, what is pending, and 2–3 suggested next steps |
 | `/sprint [scope]` | Run the standard sprint flow: migration → tests → UI → PR → merge → push → deploy |
 | `/db-test` | Migrations + pgTAP tests on a throwaway local PostgreSQL |
-| `/push-db` | Dry-run, test, then push migrations to the hosted project |
+| `/push-db` | Dry-run, then push the migrations on `main` to the hosted project |
 | `/deploy` | Deploy the latest `main` to Firebase Hosting, check the live site |
 | `/status` | Git, migrations, live site and production data at a glance |
 | `/demo-reset [shop]` | Remove `DEMO-` POs and their jobs (asks before deleting) |

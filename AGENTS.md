@@ -19,9 +19,11 @@ the database and the live site in step. Project overview and setup: README.md.
 - Migrations are append-only: never edit, rename or delete one that is on `main`.
   Add a new file with a current timestamp (`bash scripts/check-migrations.sh`).
 - Never change the hosted schema from the Supabase dashboard or SQL editor.
-- The hosted project holds live data. Push migrations or deploy Edge Functions only
-  after the change is merged, from an up-to-date `main` with no local changes,
-  and only with the owner's approval. Run `supabase db push --dry-run` first.
+- The hosted project holds live data. Push migrations only with `pnpm db:push`
+  (lists what would run) and, after the owner approves, `pnpm db:push --apply`.
+  Both use the latest `origin/main`; never run `supabase db push` from your working folder.
+- Deploy Edge Functions only from an up-to-date `main` with no local changes,
+  and only with the owner's approval.
 
 ## Deploying the web app
 - Only with `pnpm deploy:hosting`. It builds the latest `origin/main` in a clean
